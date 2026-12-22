@@ -515,6 +515,7 @@ pub(crate) fn mark_front_host_unhealthy(runtime: &str, ip: &str) {
 /// - `danger_accept_invalid_certs(true)`：证书签给域名，用 IP 直连必然不匹配。
 ///   （宿主已在 `lib/main.dart` 全局关闭 TLS 校验，这里与既有用法保持一致。）
 fn front_http_client(config: &HttpClientConfig) -> AnyResult<ClientWithMiddleware> {
+    super::ensure_rustls_crypto_provider();
     let mut builder = Client::builder()
         .timeout(FRONT_CLIENT_TIMEOUT)
         .http1_only()

@@ -6,7 +6,7 @@ on:
       version:
         description: "版本标签（用于产物命名和可选 GitHub Release）"
         required: true
-        default: "v1.0.0"
+        default: "v1.1.0"
       publish_release:
         description: "同时创建 GitHub Release"
         required: false

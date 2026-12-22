@@ -28,15 +28,15 @@ class CategoriesGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final watchMode = isWatch(context);
-    final double gridSpacing = watchMode ? 8.0 : 12.0;
+    final double gridSpacing = watchMode ? 9.0 : 12.0;
 
     return GridView.builder(
       padding: EdgeInsets.all(gridSpacing),
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: watchMode ? 118 : 150,
+        maxCrossAxisExtent: watchMode ? 126 : 150,
         mainAxisSpacing: gridSpacing,
         crossAxisSpacing: gridSpacing,
-        childAspectRatio: watchMode ? 0.78 : 0.8,
+        childAspectRatio: watchMode ? 0.82 : 0.8,
       ),
       physics: const NeverScrollableScrollPhysics(),
       shrinkWrap: true,
@@ -97,7 +97,8 @@ class CategoryLineWidget extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: context.textColor,
-                        fontSize: isWatch(context) ? 11 : 14,
+                        fontSize: isWatch(context) ? 12 : 14,
+                        fontWeight: isWatch(context) ? FontWeight.w600 : null,
                       ),
                     ),
                   ],
@@ -152,7 +153,9 @@ class CategoryLineWidget extends StatelessWidget {
           AspectRatio(
             aspectRatio: 1.0,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(10.0),
+              borderRadius: BorderRadius.circular(
+                isWatch(context) ? 14.0 : 10.0,
+              ),
               child: Image.asset(
                 category.link,
                 fit: BoxFit.cover,
@@ -168,7 +171,8 @@ class CategoryLineWidget extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: context.textColor,
-              fontSize: isWatch(context) ? 11 : 14,
+              fontSize: isWatch(context) ? 12 : 14,
+              fontWeight: isWatch(context) ? FontWeight.w600 : null,
             ),
           ),
         ],
@@ -178,7 +182,7 @@ class CategoryLineWidget extends StatelessWidget {
 
   Widget _buildImage(BuildContext context, String imagePath) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(10.0),
+      borderRadius: BorderRadius.circular(isWatch(context) ? 14.0 : 10.0),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final ratio = MediaQuery.devicePixelRatioOf(context);

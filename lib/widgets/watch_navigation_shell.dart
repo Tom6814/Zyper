@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class WatchNavigationShell extends StatefulWidget {
   final int selectedIndex;
@@ -35,6 +36,7 @@ class _WatchNavigationShellState extends State<WatchNavigationShell> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     return Scaffold(
       body: Column(
@@ -54,57 +56,96 @@ class _WatchNavigationShellState extends State<WatchNavigationShell> {
           ),
           SafeArea(
             top: false,
-            child: Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainer,
-                border: Border(
-                  top: BorderSide(color: theme.dividerColor, width: 0.5),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 7),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(27),
+                  border: Border.all(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.55),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.18),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
-              ),
-              child: Row(
-                children: List.generate(
-                  WatchNavigationShell.destinations.length,
-                  (index) {
-                    final selected = widget.selectedIndex == index;
-                    final item = WatchNavigationShell.destinations[index];
-                    final color = selected
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurface.withValues(alpha: 0.72);
-
-                    return Expanded(
-                      child: InkWell(
-                        key: ValueKey('watch-nav-$index'),
-                        onTap: () => widget.onDestinationSelected(index),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              selected ? item.$2 : item.$1,
-                              size: 20,
-                              color: color,
-                            ),
-                            const SizedBox(height: 1),
-                            Text(
-                              item.$3,
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontSize: 8.5,
-                                height: 1,
-                                color: color,
-                              ),
-                            ),
-                          ],
+                child: SizedBox(
+                  height: 52,
+                  child: Row(
+                    children: List.generate(
+                      WatchNavigationShell.destinations.length,
+                      (index) => Expanded(
+                        child: _WatchNavigationItem(
+                          index: index,
+                          selected: widget.selectedIndex == index,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            widget.onDestinationSelected(index);
+                          },
                         ),
                       ),
-                    );
-                  },
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _WatchNavigationItem extends StatelessWidget {
+  final int index;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _WatchNavigationItem({
+    required this.index,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final item = WatchNavigationShell.destinations[index];
+    final foreground = selected
+        ? colorScheme.onPrimaryContainer
+        : colorScheme.onSurfaceVariant;
+
+    return Padding(
+      padding: const EdgeInsets.all(3),
+      child: Material(
+        color: selected ? colorScheme.primaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('watch-nav-$index'),
+          onTap: onTap,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(selected ? item.$2 : item.$1, size: 21, color: foreground),
+              const SizedBox(height: 2),
+              Text(
+                item.$3,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 9,
+                  height: 1,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: foreground,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

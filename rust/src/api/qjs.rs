@@ -1,12 +1,12 @@
 use anyhow::{Context, Result, anyhow};
 use flutter_rust_bridge::{DartFnFuture, frb};
-use rquickjs_playground::web_runtime::native_buffer_take_raw;
 use rquickjs_playground::{
     AsyncHostRuntime, HttpClientConfig, configure_http_client, configure_js_error_stack,
-    configure_log_http_endpoint, register_load_plugin_config_handler,
-    register_save_plugin_config_handler,
+    configure_log_http_endpoint, register_bridge_route_sync_handler,
+    register_load_plugin_config_handler, register_save_plugin_config_handler,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -28,6 +28,301 @@ const JM_JS_BUNDLE: &str = include_str!("../../assets/JmComic.bundle.cjs");
 const DEFAULT_RUNTIME_NAME: &str = "default";
 const QJS_RUNTIME_CANCELLED_ERROR_CODE: &str = "__QJS_RUNTIME_CANCELLED__";
 const QJS_PERSISTENT_BYTECODE_VERSION: &str = "zyper-watch-v1";
+const HOST_CACHE_VALUE_MAX_BYTES: usize = 500 * 1024;
+
+// v2 的 Dart 层仍调用低阶 bikaRequest/jmRequest；新版上游插件改为在
+// init/login 后自己维护授权状态。这个极小 shim 只同步 v2 传入的 token，
+// 不改变插件请求、签名或返回值结构。
+const V2_PLUGIN_COMPAT_SHIM: &str = r#"
+;(() => {
+  try {
+    const api = module && module.exports ? module.exports : exports;
+    if (!api || !globalThis.bridge || typeof globalThis.bridge.call !== "function") return;
+    const saveConfig = async (key, value) => {
+      try { await globalThis.bridge.call("save_plugin_config", key, JSON.stringify(value)); } catch (_) {}
+    };
+    const setCache = async (key, value) => {
+      try { await globalThis.bridge.call("cache.set", key, value); } catch (_) {}
+    };
+    const deleteCache = async (key) => {
+      try { await globalThis.bridge.call("cache.delete", key); } catch (_) {}
+    };
+
+    if (typeof api.bikaRequest === "function" && !api.bikaRequest.__zyperV2Compat) {
+      let initSucceeded = false;
+      let runtimeApiBase = "";
+      if (typeof api.init === "function" && !api.init.__zyperV2Compat) {
+        const originalInit = api.init;
+        const wrappedInit = async function(...args) {
+          try {
+            const result = await originalInit.apply(this, args);
+            initSucceeded = true;
+            try {
+              const base = result && result.data && result.data.apiBase;
+              if (typeof base === "string" && base.trim()) runtimeApiBase = base.trim();
+            } catch (_) {}
+            return result;
+          } catch (error) {
+            initSucceeded = false;
+            throw error;
+          }
+        };
+        wrappedInit.__zyperV2Compat = true;
+        api.init = wrappedInit;
+        try { exports.init = wrappedInit; } catch (_) {}
+      }
+
+      const original = api.bikaRequest;
+      const wrapped = async function(payload = {}) {
+        if (!initSucceeded && typeof api.init === "function") {
+          try { await api.init(); } catch (_) {}
+        }
+        const token = String((payload && (payload.authorization || (payload.settings && payload.settings.authorization))) || "").trim();
+        await saveConfig("auth.authorization", token);
+        let nextPayload = payload;
+        try {
+          const input = String((payload && payload.url) || "").trim();
+          if (input && runtimeApiBase) {
+            const requestUrl = new URL(input);
+            const baseUrl = new URL(runtimeApiBase);
+            if (requestUrl.host.startsWith("picaapi.") && requestUrl.host !== baseUrl.host) {
+              requestUrl.protocol = baseUrl.protocol;
+              requestUrl.host = baseUrl.host;
+              nextPayload = { ...payload, url: requestUrl.toString() };
+            }
+          }
+        } catch (_) {}
+        return original.call(this, nextPayload);
+      };
+      wrapped.__zyperV2Compat = true;
+      api.bikaRequest = wrapped;
+      try { exports.bikaRequest = wrapped; } catch (_) {}
+    }
+
+    if (typeof api.jmRequest === "function" && !api.jmRequest.__zyperV2Compat) {
+      let runtimeImageBase = "";
+      let initSucceeded = false;
+      if (typeof api.init === "function" && !api.init.__zyperV2Compat) {
+        const originalInit = api.init;
+        const wrappedInit = async function(...args) {
+          let result;
+          try {
+            result = await originalInit.apply(this, args);
+            initSucceeded = true;
+          } catch (error) {
+            initSucceeded = false;
+            throw error;
+          }
+          try {
+            const base = result && result.data && result.data.runtimeImageBaseUrl;
+            if (typeof base === "string" && base.trim()) runtimeImageBase = base.trim();
+          } catch (_) {}
+          return result;
+        };
+        wrappedInit.__zyperV2Compat = true;
+        api.init = wrappedInit;
+        try { exports.init = wrappedInit; } catch (_) {}
+      }
+
+      const original = api.jmRequest;
+      const wrapped = async function(payload = {}) {
+        if (!initSucceeded && typeof api.init === "function") {
+          try { await api.init(); } catch (_) {}
+        }
+        if (payload && Object.prototype.hasOwnProperty.call(payload, "jwtToken")) {
+          const token = String(payload.jwtToken || "").trim();
+          if (token) await setCache("JmComic::jwt", token);
+          else await deleteCache("JmComic::jwt");
+        }
+        return original.call(this, payload);
+      };
+      wrapped.__zyperV2Compat = true;
+      api.jmRequest = wrapped;
+      try { exports.jmRequest = wrapped; } catch (_) {}
+
+      if (typeof api.fetchImageBytes === "function" && !api.fetchImageBytes.__zyperV2Compat) {
+        const originalFetchImageBytes = api.fetchImageBytes;
+        const wrappedFetchImageBytes = async function(payload = {}) {
+          let nextPayload = payload;
+          try {
+            const input = String((payload && payload.url) || "").trim();
+            if (input && runtimeImageBase) {
+              const imageUrl = new URL(input);
+              const runtimeUrl = new URL(runtimeImageBase);
+              if (/jm/i.test(imageUrl.host) && imageUrl.host !== runtimeUrl.host) {
+                imageUrl.protocol = runtimeUrl.protocol;
+                imageUrl.host = runtimeUrl.host;
+                nextPayload = { ...payload, url: imageUrl.toString() };
+              }
+            }
+          } catch (_) {}
+          return originalFetchImageBytes.call(this, nextPayload);
+        };
+        wrappedFetchImageBytes.__zyperV2Compat = true;
+        api.fetchImageBytes = wrappedFetchImageBytes;
+        try { exports.fetchImageBytes = wrappedFetchImageBytes; } catch (_) {}
+      }
+    }
+  } catch (_) {}
+})();
+"#;
+
+static HOST_CACHE_STORE: OnceLock<Mutex<HashMap<String, Value>>> = OnceLock::new();
+static PLUGIN_BRIDGE_ROUTES_ONCE: std::sync::Once = std::sync::Once::new();
+
+fn host_cache_store() -> &'static Mutex<HashMap<String, Value>> {
+    HOST_CACHE_STORE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn scoped_route_key(runtime: &str, key: &str) -> String {
+    format!("{runtime}::{key}")
+}
+
+fn cache_key_arg(args: &[Value], route: &str) -> Result<String> {
+    args.first()
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| anyhow!("{route} 参数无效: 缺少 key"))
+}
+
+fn cache_value_size_exceeds_limit(value: &Value) -> bool {
+    serde_json::to_vec(value)
+        .map(|bytes| bytes.len() > HOST_CACHE_VALUE_MAX_BYTES)
+        .unwrap_or(true)
+}
+
+fn handle_cache_get(runtime: String, args: Vec<Value>) -> Result<Value> {
+    let key = cache_key_arg(&args, "cache.get")?;
+    let fallback = args.get(1).cloned().unwrap_or(Value::Null);
+    let cache = host_cache_store()
+        .lock()
+        .map_err(|_| anyhow!("插件 cache 锁已损坏"))?;
+    Ok(cache
+        .get(&scoped_route_key(&runtime, &key))
+        .cloned()
+        .unwrap_or(fallback))
+}
+
+fn handle_cache_set(runtime: String, args: Vec<Value>) -> Result<Value> {
+    let key = cache_key_arg(&args, "cache.set")?;
+    let value = args.get(1).cloned().unwrap_or(Value::Null);
+    if cache_value_size_exceeds_limit(&value) {
+        return Ok(json!(false));
+    }
+    host_cache_store()
+        .lock()
+        .map_err(|_| anyhow!("插件 cache 锁已损坏"))?
+        .insert(scoped_route_key(&runtime, &key), value);
+    Ok(json!(true))
+}
+
+fn handle_cache_set_if_absent(runtime: String, args: Vec<Value>) -> Result<Value> {
+    let key = cache_key_arg(&args, "cache.set_if_absent")?;
+    let value = args.get(1).cloned().unwrap_or(Value::Null);
+    if cache_value_size_exceeds_limit(&value) {
+        return Ok(json!(false));
+    }
+    let mut cache = host_cache_store()
+        .lock()
+        .map_err(|_| anyhow!("插件 cache 锁已损坏"))?;
+    let inserted = match cache.entry(scoped_route_key(&runtime, &key)) {
+        std::collections::hash_map::Entry::Vacant(entry) => {
+            entry.insert(value);
+            true
+        }
+        std::collections::hash_map::Entry::Occupied(_) => false,
+    };
+    Ok(json!(inserted))
+}
+
+fn handle_cache_compare_and_set(runtime: String, args: Vec<Value>) -> Result<Value> {
+    let key = cache_key_arg(&args, "cache.compare_and_set")?;
+    let expected = args.get(1).cloned().unwrap_or(Value::Null);
+    let next = args.get(2).cloned().unwrap_or(Value::Null);
+    if cache_value_size_exceeds_limit(&next) {
+        return Ok(json!(false));
+    }
+    let mut cache = host_cache_store()
+        .lock()
+        .map_err(|_| anyhow!("插件 cache 锁已损坏"))?;
+    let scoped_key = scoped_route_key(&runtime, &key);
+    let updated = match cache.get_mut(&scoped_key) {
+        Some(current) if *current == expected => {
+            *current = next;
+            true
+        }
+        _ => false,
+    };
+    Ok(json!(updated))
+}
+
+fn handle_cache_delete(runtime: String, args: Vec<Value>) -> Result<Value> {
+    let key = cache_key_arg(&args, "cache.delete")?;
+    let deleted = host_cache_store()
+        .lock()
+        .map_err(|_| anyhow!("插件 cache 锁已损坏"))?
+        .remove(&scoped_route_key(&runtime, &key))
+        .is_some();
+    Ok(json!(deleted))
+}
+
+fn handle_opencc_convert(args: Vec<Value>) -> Result<Value> {
+    let arg = args
+        .first()
+        .ok_or_else(|| anyhow!("opencc 需要一个 JSON 参数"))?;
+    let obj = arg
+        .as_object()
+        .ok_or_else(|| anyhow!("opencc 参数必须是 JSON object"))?;
+    let text = obj
+        .get("text")
+        .and_then(Value::as_str)
+        .ok_or_else(|| anyhow!("opencc 参数缺少 text"))?;
+    let config = obj
+        .get("config")
+        .and_then(Value::as_str)
+        .unwrap_or("t2s.json")
+        .to_ascii_lowercase();
+    let target = if config.contains("2s") || config.contains("hans") || config.contains("cn") {
+        zhconv::Variant::ZhCN
+    } else if config.contains("tw") {
+        zhconv::Variant::ZhTW
+    } else {
+        zhconv::Variant::ZhHant
+    };
+    Ok(json!(zhconv::zhconv(text, target)))
+}
+
+fn ensure_plugin_bridge_routes() {
+    PLUGIN_BRIDGE_ROUTES_ONCE.call_once(|| {
+        for route in ["cache.get", "cache.get.sync"] {
+            let _ = register_bridge_route_sync_handler(route, |runtime, args| {
+                handle_cache_get(runtime, args)
+            });
+        }
+        for route in ["cache.set", "cache.set.sync"] {
+            let _ = register_bridge_route_sync_handler(route, |runtime, args| {
+                handle_cache_set(runtime, args)
+            });
+        }
+        let _ = register_bridge_route_sync_handler("cache.set_if_absent", |runtime, args| {
+            handle_cache_set_if_absent(runtime, args)
+        });
+        let _ = register_bridge_route_sync_handler("cache.compare_and_set", |runtime, args| {
+            handle_cache_compare_and_set(runtime, args)
+        });
+        let _ = register_bridge_route_sync_handler("cache.delete", |runtime, args| {
+            handle_cache_delete(runtime, args)
+        });
+        // 新版插件用宿主版本判断是否启用域名前置。Zyper 的交互层仍是 v2，
+        // 但网络宿主已经具备该能力；v2 低阶接口不会触碰 v3-only UI/schema 分支。
+        let _ =
+            register_bridge_route_sync_handler("dart.getAppVersion", |_, _| Ok(json!("3.0.38")));
+        let _ = register_bridge_route_sync_handler("flutter.showToast", |_, _| Ok(Value::Null));
+        let _ = register_bridge_route_sync_handler("opencc.convert", |_, args| {
+            handle_opencc_convert(args)
+        });
+    });
+}
 
 fn qjs_runtime_map() -> &'static RwLock<QjsRuntimeMap> {
     QJS_RUNTIMES.get_or_init(|| RwLock::new(HashMap::new()))
@@ -104,6 +399,7 @@ fn dart_callback_runtime() -> Result<&'static Mutex<tokio::runtime::Runtime>> {
 }
 
 async fn create_qjs_runtime(runtime_name: &str) -> Result<AsyncHostRuntime> {
+    ensure_plugin_bridge_routes();
     let runtime = AsyncHostRuntime::new(runtime_name).map_err(|err| anyhow!(err))?;
     let init_script = r#"(async () => {
             return "ok";
@@ -178,6 +474,7 @@ async fn create_qjs_runtime_with_bundle(
 
     let new_runtime = Arc::new(create_qjs_runtime(runtime_name).await?);
     load_bundle_inner(&new_runtime, bundle_name, bundle_js).await?;
+    initialize_bundle_inner(&new_runtime, bundle_name).await;
 
     let mut map = qjs_runtime_map().write().await;
     map.insert(runtime_name.to_owned(), new_runtime);
@@ -252,7 +549,17 @@ fn cancel_runtime_tasks(runtime: &AsyncHostRuntime, task_ids: &[u64]) {
     }
 }
 
+fn adapt_v2_bundle_source(bundle_js: &str) -> Cow<'_, str> {
+    if bundle_js.contains("__zyperV2Compat") {
+        Cow::Borrowed(bundle_js)
+    } else {
+        Cow::Owned(format!("{bundle_js}{V2_PLUGIN_COMPAT_SHIM}"))
+    }
+}
+
 async fn load_bundle_inner(runtime: &AsyncHostRuntime, name: &str, bundle_js: &str) -> Result<()> {
+    let adapted_bundle = adapt_v2_bundle_source(bundle_js);
+    let bundle_js = adapted_bundle.as_ref();
     let source_hash = rquickjs_playground::bytecode::source_fingerprint(bundle_js);
 
     let cached_blob = {
@@ -346,7 +653,26 @@ async fn replace_bundle_inner(
         }
     }
 
-    load_bundle_inner(runtime, name, bundle_js).await
+    load_bundle_inner(runtime, name, bundle_js).await?;
+    initialize_bundle_inner(runtime, name).await;
+    Ok(())
+}
+
+async fn initialize_bundle_inner(runtime: &AsyncHostRuntime, name: &str) {
+    match runtime
+        .bundle_call(name, "init", &Value::Array(Vec::new()))
+        .await
+    {
+        Ok(_) => tracing::info!("QJS bundle 初始化完成: {name}"),
+        Err(error) => {
+            let message = error.to_string();
+            if message.contains("not a function") || message.contains("not found") {
+                tracing::debug!("QJS bundle 未提供 init，跳过初始化: {name}");
+            } else {
+                tracing::warn!("QJS bundle init 失败，后续请求将使用内置自愈逻辑: {error}");
+            }
+        }
+    }
 }
 
 async fn call_loaded_bundle_inner(
@@ -401,20 +727,52 @@ async fn call_bundle_once_inner(
     fn_path: &str,
     args: &Value,
 ) -> Result<Value> {
+    let adapted_bundle = adapt_v2_bundle_source(bundle_js);
     runtime
-        .bundle_call_once(bundle_js, fn_path, args)
+        .bundle_call_once(adapted_bundle.as_ref(), fn_path, args)
         .await
         .map_err(|err| anyhow!(err))
 }
 
-fn native_bytes_from_payload(payload: Value) -> Result<Vec<u8>> {
-    let native_buffer_id = payload
-        .get("nativeBufferId")
-        .and_then(Value::as_u64)
-        .ok_or_else(|| anyhow!("JS 返回缺少 nativeBufferId"))?;
+async fn call_loaded_bundle_bytes_inner(
+    runtime_name: &str,
+    runtime: &AsyncHostRuntime,
+    name: &str,
+    fn_path: &str,
+    args: &Value,
+) -> Result<Vec<u8>> {
+    let handle = runtime
+        .bundle_call_start(name, fn_path, args)
+        .await
+        .map_err(|err| anyhow!(err))?;
 
-    native_buffer_take_raw(native_buffer_id)
-        .ok_or_else(|| anyhow!("native buffer 不存在或已被消费: {native_buffer_id}"))
+    let task_id = handle.id();
+    insert_runtime_task_id(runtime_name, task_id).await;
+    let result = handle.wait_bytes_async().await;
+    remove_runtime_task_id(runtime_name, task_id).await;
+
+    result.map_err(|err| {
+        let message = err.to_string();
+        if is_cancelled_error_text(&message) {
+            anyhow!(QJS_RUNTIME_CANCELLED_ERROR_CODE)
+        } else {
+            anyhow!(err)
+        }
+    })
+}
+
+async fn call_current_bundle_bytes_inner(
+    runtime_name: &str,
+    runtime: &AsyncHostRuntime,
+    fn_path: &str,
+    args: &Value,
+) -> Result<Vec<u8>> {
+    let Some(name) = current_bundle_name(runtime).await? else {
+        return Err(anyhow!(
+            "当前 runtime 未加载 bundle，请先调用 qjs_replace_bundle"
+        ));
+    };
+    call_loaded_bundle_bytes_inner(runtime_name, runtime, &name, fn_path, args).await
 }
 
 fn parse_call_input(fn_path: &str, args_json: &str) -> Result<Value> {
@@ -539,11 +897,9 @@ pub async fn qjs_fetch_image_bytes(
     fn_path: String,
     args_json: String,
 ) -> Result<Vec<u8>> {
-    let payload = call_current_bundle_by_json(&runtime_name, &fn_path, &args_json)
-        .await
-        .map_err(|e| anyhow!(e))?;
-
-    native_bytes_from_payload(payload)
+    let runtime = qjs_runtime(&runtime_name).await?;
+    let args = parse_call_input(&fn_path, &args_json)?;
+    call_current_bundle_bytes_inner(&runtime_name, &runtime, &fn_path, &args).await
 }
 
 #[frb]
@@ -553,11 +909,16 @@ pub async fn qjs_fetch_image_bytes_once(
     fn_path: String,
     args_json: String,
 ) -> Result<Vec<u8>> {
-    let payload = call_bundle_once_by_json(&runtime_name, &bundle_js, &fn_path, &args_json)
+    if bundle_js.trim().is_empty() {
+        return Err(anyhow!("bundle_js 不能为空"));
+    }
+    let runtime = qjs_runtime(&runtime_name).await?;
+    let args = parse_call_input(&fn_path, &args_json)?;
+    let adapted_bundle = adapt_v2_bundle_source(&bundle_js);
+    runtime
+        .bundle_call_once_bytes(adapted_bundle.as_ref(), &fn_path, &args)
         .await
-        .map_err(|e| anyhow!(e))?;
-
-    native_bytes_from_payload(payload)
+        .map_err(|err| anyhow!(err))
 }
 
 #[frb]

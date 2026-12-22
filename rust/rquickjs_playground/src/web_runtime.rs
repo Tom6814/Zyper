@@ -53,10 +53,11 @@ mod fs_ops;
 mod front_probe;
 #[cfg_attr(not(feature = "host-fronting"), allow(dead_code))]
 mod fronting;
-// ECH 表只在 host-fronting feature 下注册；模块本身常编译，热路径未登记时只读一个原子位。
-#[cfg_attr(not(feature = "host-fronting"), allow(dead_code))]
+// ECH 只服务域名前置；默认手表精简后端不编译它，避免带入 aws-lc 加密库。
+#[cfg(feature = "host-fronting")]
 mod ech;
 mod http;
+#[cfg(feature = "web-intl")]
 mod intl;
 mod native_buffer;
 mod state;
@@ -68,6 +69,7 @@ pub use self::bridge::{
     register_bridge_route_async_handler, register_bridge_route_blocking_handler,
     register_bridge_route_sync_handler, unregister_bridge_route_handler,
 };
+#[cfg(feature = "host-fronting")]
 pub use self::ech::{clear_ech_hosts, get_ech_hosts, set_ech_hosts};
 #[cfg(feature = "host-fronting")]
 pub use self::front_probe::probe_front_hosts;
@@ -91,10 +93,12 @@ pub use self::state::{
 pub use self::url_headers::{headers_query, headers_rewrite, urlsp_query, urlsp_rewrite};
 
 use self::bridge::{BridgeRouteAsyncHandler, BridgeRouteBlockingHandler, BridgeRouteSyncHandler};
+use self::fs_ops::fs_task_dispatch;
+#[cfg(feature = "host-fs")]
 use self::fs_ops::{
     fs_access, fs_chmod, fs_copy_file, fs_cp, fs_link, fs_lstat, fs_mkdir, fs_mkdtemp,
     fs_read_file, fs_readdir, fs_readlink, fs_realpath, fs_rename, fs_rm, fs_stat, fs_symlink,
-    fs_task_dispatch, fs_truncate, fs_unlink, fs_utimes, fs_write_file, fs_write_file_native,
+    fs_truncate, fs_unlink, fs_utimes, fs_write_file, fs_write_file_native,
 };
 pub(crate) use self::http::release_http_io_sem;
 use self::http::{
@@ -104,6 +108,13 @@ use self::native_buffer::{
     NATIVE_BUF_ID, native_buffer_put_bytes, native_pool, start_native_buffer_gc_loop,
 };
 use self::state::cleanup_stale_fetch_state;
+
+pub(crate) fn ensure_rustls_crypto_provider() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    });
+}
 
 const WEB_POLYFILL_CORE: &str = concat!(
     include_str!("../js/04_runtime_base_polyfills.js"),
@@ -116,8 +127,6 @@ const WEB_POLYFILL_CORE: &str = concat!(
     "\n",
     include_str!("../js/06b_url_rust_patch.js"),
     "\n",
-    include_str!("../js/07_intl.js"),
-    "\n",
     include_str!("../js/10_headers.js"),
     "\n",
     include_str!("../js/20_abort.js"),
@@ -133,48 +142,22 @@ const WEB_POLYFILL_CORE: &str = concat!(
     include_str!("../js/63_stack_hook.js"),
     "\n",
     include_str!("../js/65_console.js"),
+    "\n"
+);
+
+#[cfg(feature = "web-intl")]
+const WEB_INTL_POLYFILL: &str = concat!(
+    include_str!("../js/07_intl.js"),
     "\n",
     include_str!("../js/70_temporal.js"),
     "\n"
 );
+
+#[cfg(not(feature = "web-intl"))]
+const WEB_INTL_POLYFILL: &str = "";
 
 #[cfg(feature = "host-fs")]
 const WEB_FS_POLYFILL: &str = concat!(include_str!("../js/50_fs.js"), "\n");
-
-pub const WEB_POLYFILL: &str = concat!(
-    include_str!("../js/04_runtime_base_polyfills.js"),
-    "\n",
-    include_str!("../js/00_bootstrap.js"),
-    "\n",
-    include_str!("../js/05_structured_clone.js"),
-    "\n",
-    include_str!("../js/06_url.js"),
-    "\n",
-    include_str!("../js/06b_url_rust_patch.js"),
-    "\n",
-    include_str!("../js/07_intl.js"),
-    "\n",
-    include_str!("../js/10_headers.js"),
-    "\n",
-    include_str!("../js/20_abort.js"),
-    "\n",
-    include_str!("../js/30_fetch.js"),
-    "\n",
-    include_str!("../js/35_fronting.js"),
-    "\n",
-    include_str!("../js/60_native.js"),
-    "\n",
-    include_str!("../js/62_bridge.js"),
-    "\n",
-    include_str!("../js/63_stack_hook.js"),
-    "\n",
-    include_str!("../js/65_console.js"),
-    "\n",
-    include_str!("../js/70_temporal.js"),
-    "\n",
-    include_str!("../js/99_exports.js"),
-    "\n"
-);
 
 const WEB_REQUIRE_POLYFILL: &str = r#"(function () {
   if (typeof globalThis.require === "function") return;
@@ -195,6 +178,7 @@ pub struct WebRuntimeOptions {
 
 pub fn polyfill_script(options: WebRuntimeOptions) -> String {
     let mut script = String::from(WEB_POLYFILL_CORE);
+    script.push_str(WEB_INTL_POLYFILL);
     if !options.fs {
         script.push_str(WEB_REQUIRE_POLYFILL);
     }
@@ -350,27 +334,30 @@ pub fn install_host_bindings(
     globals.set("__native_buffer_free", Func::from(native_buffer_free))?;
     globals.set("__native_exec", Func::from(native_exec))?;
     globals.set("__native_exec_chain", Func::from(native_exec_chain))?;
-    globals.set(
-        "__intl_system_time_zone",
-        Func::from(intl::intl_system_time_zone),
-    )?;
-    globals.set(
-        "__intl_canonicalize_time_zone",
-        Func::from(intl::intl_canonicalize_time_zone),
-    )?;
-    globals.set(
-        "__intl_dtf_format_to_parts",
-        Func::from(intl::intl_dtf_format_to_parts),
-    )?;
-    globals.set("__intl_dtf_format", Func::from(intl::intl_dtf_format))?;
-    globals.set(
-        "__intl_dtf_resolved_options",
-        Func::from(intl::intl_dtf_resolved_options),
-    )?;
-    globals.set(
-        "__intl_supported_values_of",
-        Func::from(intl::intl_supported_values_of),
-    )?;
+    #[cfg(feature = "web-intl")]
+    {
+        globals.set(
+            "__intl_system_time_zone",
+            Func::from(intl::intl_system_time_zone),
+        )?;
+        globals.set(
+            "__intl_canonicalize_time_zone",
+            Func::from(intl::intl_canonicalize_time_zone),
+        )?;
+        globals.set(
+            "__intl_dtf_format_to_parts",
+            Func::from(intl::intl_dtf_format_to_parts),
+        )?;
+        globals.set("__intl_dtf_format", Func::from(intl::intl_dtf_format))?;
+        globals.set(
+            "__intl_dtf_resolved_options",
+            Func::from(intl::intl_dtf_resolved_options),
+        )?;
+        globals.set(
+            "__intl_supported_values_of",
+            Func::from(intl::intl_supported_values_of),
+        )?;
+    }
     let runtime_name_for_host_call = runtime_name.clone();
     globals.set(
         "__host_call",
@@ -495,12 +482,16 @@ pub fn install_host_bindings(
         globals.set("__fs_task_cancel", Func::from(fs_task_cancel))?;
     }
     globals.set("__sourcemap_lookup", Func::from(sourcemap_lookup))?;
+    #[cfg(feature = "plugin-html")]
     crate::html::js_binding::install(ctx)?;
+    #[cfg(feature = "plugin-xml")]
     crate::xml::js_binding::install(ctx)?;
+    #[cfg(feature = "plugin-regex")]
     crate::regex::js_binding::install(ctx)?;
     Ok(())
 }
 
+#[cfg(feature = "source-maps")]
 fn sourcemap_lookup(bundle_name: String, gen_line: f64, gen_col: f64) -> String {
     match crate::source_map::look_up(&bundle_name, gen_line as u32, gen_col as u32) {
         Some(r) => {
@@ -509,6 +500,11 @@ fn sourcemap_lookup(bundle_name: String, gen_line: f64, gen_col: f64) -> String 
         }
         None => String::new(),
     }
+}
+
+#[cfg(not(feature = "source-maps"))]
+fn sourcemap_lookup(_bundle_name: String, _gen_line: f64, _gen_col: f64) -> String {
+    String::new()
 }
 
 static HTTP_REQ_ID: AtomicU64 = AtomicU64::new(1);
@@ -920,6 +916,7 @@ fn log_http_direct_client() -> AnyResult<&'static reqwest_middleware::ClientWith
         return Ok(client);
     }
 
+    ensure_rustls_crypto_provider();
     let client = Client::builder()
         .no_proxy()
         .timeout(Duration::from_secs(10))

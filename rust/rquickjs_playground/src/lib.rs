@@ -1,11 +1,15 @@
 pub mod bytecode;
 pub mod global_runtime;
 pub mod host_runtime;
+#[cfg(feature = "plugin-html")]
 pub mod html;
 pub mod i18n;
+#[cfg(feature = "plugin-regex")]
 pub mod regex;
+#[cfg(feature = "source-maps")]
 pub mod source_map;
 pub mod web_runtime;
+#[cfg(feature = "plugin-xml")]
 pub mod xml;
 
 pub use global_runtime::{global_handle, global_runtime};

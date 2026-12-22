@@ -44,8 +44,11 @@ use anyhow::{Context as _, Result as AnyResult, anyhow};
 use base64::Engine as _;
 use reqwest::redirect::Policy;
 use reqwest_middleware::ClientWithMiddleware;
+#[cfg(feature = "host-ech")]
 use rustls::client::{EchConfig, EchMode};
+#[cfg(feature = "host-ech")]
 use rustls::crypto::aws_lc_rs::hpke;
+#[cfg(feature = "host-ech")]
 use rustls::pki_types::EchConfigListBytes;
 use serde_json::{Value, json};
 
@@ -330,6 +333,7 @@ pub fn clear_ech_hosts(runtime: &str) -> String {
 }
 
 /// 命中 ECH 表时返回专用 client；未登记 / 构建失败返回 `None`。
+#[cfg_attr(not(feature = "host-ech"), allow(unused_mut, unused_variables))]
 pub(crate) async fn ech_client_for(runtime: &str, url: &str) -> Option<ClientWithMiddleware> {
     if !ECH_ACTIVE.load(Ordering::Acquire) {
         return None;
@@ -381,52 +385,60 @@ pub(crate) async fn ech_client_for(runtime: &str, url: &str) -> Option<ClientWit
         return Some(client);
     }
 
-    // 缺 ECHConfig / 缺 IP / 缓存过期时用 DoH 补。`doh::lookup_https_rr` 自带正负缓存，
-    // 命中缓存时只是一次 mutex 读；查不到会立刻返回，不会把请求卡在这里。
-    // 插件显式给过 ECHConfig 时不覆盖它，只补 IP。
-    // DoH 走自己的 reqwest 客户端并复用当前代理配置，所以开了代理也照常查询。
-    let need_ech = !ech_from_plugin;
-    let need_ips = ips.is_empty();
-    if need_ech || need_ips {
-        if let Some((doh_ech, doh_ips)) = super::doh::lookup_https_rr(&host, &config).await {
-            if need_ech {
-                ech = Some(doh_ech);
-            }
-            if need_ips {
-                let (normalized, _) = normalize_ech_ips(&doh_ips, config.allow_private_network);
-                ips = normalized;
-            }
-        }
-    }
+    // pin 以外的完整 ECH 加密依赖 aws-lc，手表精简后端不编译；
+    // 哔咔当前只需要 pin:true 的 IP 钉扎，已经在上面处理。
+    #[cfg(not(feature = "host-ech"))]
+    return None;
 
-    let ech = ech?;
-    tracing::debug!(
-        "ech: building client for {host} ips={:?} from_plugin={ech_from_plugin}",
-        ips
-    );
-    let client = match build_ech_client(&host, &ips, &ech, &config) {
-        Ok(client) => client,
-        Err(error) => {
-            tracing::warn!("ech: failed to build client for {host}: {error:#}");
-            return None;
-        }
-    };
-
-    if let Ok(mut guard) = states().lock() {
-        if let Some(entry) = guard
-            .get_mut(runtime)
-            .and_then(|table| table.get_mut(&host))
-        {
-            entry.ech = Some(ech);
-            if entry.ips.is_empty() {
-                entry.ips = ips;
+    #[cfg(feature = "host-ech")]
+    {
+        // 缺 ECHConfig / 缺 IP / 缓存过期时用 DoH 补。`doh::lookup_https_rr` 自带正负缓存，
+        // 命中缓存时只是一次 mutex 读；查不到会立刻返回，不会把请求卡在这里。
+        // 插件显式给过 ECHConfig 时不覆盖它，只补 IP。
+        // DoH 走自己的 reqwest 客户端并复用当前代理配置，所以开了代理也照常查询。
+        let need_ech = !ech_from_plugin;
+        let need_ips = ips.is_empty();
+        if need_ech || need_ips {
+            if let Some((doh_ech, doh_ips)) = super::doh::lookup_https_rr(&host, &config).await {
+                if need_ech {
+                    ech = Some(doh_ech);
+                }
+                if need_ips {
+                    let (normalized, _) = normalize_ech_ips(&doh_ips, config.allow_private_network);
+                    ips = normalized;
+                }
             }
-            entry.fetched_at = Some(Instant::now());
-            entry.generation = generation;
-            entry.client = Some(client.clone());
         }
+
+        let ech = ech?;
+        tracing::debug!(
+            "ech: building client for {host} ips={:?} from_plugin={ech_from_plugin}",
+            ips
+        );
+        let client = match build_ech_client(&host, &ips, &ech, &config) {
+            Ok(client) => client,
+            Err(error) => {
+                tracing::warn!("ech: failed to build client for {host}: {error:#}");
+                return None;
+            }
+        };
+
+        if let Ok(mut guard) = states().lock() {
+            if let Some(entry) = guard
+                .get_mut(runtime)
+                .and_then(|table| table.get_mut(&host))
+            {
+                entry.ech = Some(ech);
+                if entry.ips.is_empty() {
+                    entry.ips = ips;
+                }
+                entry.fetched_at = Some(Instant::now());
+                entry.generation = generation;
+                entry.client = Some(client.clone());
+            }
+        }
+        Some(client)
     }
-    Some(client)
 }
 
 /// 请求失败时丢掉缓存的 client，下一次重新拉 ECHConfig / 换 IP 重建。
@@ -453,6 +465,7 @@ pub(crate) fn invalidate_ech_client(runtime: &str, url: &str) {
 }
 
 /// 用 ECHConfig + 钉死的 IP 构建 reqwest client。
+#[cfg(feature = "host-ech")]
 fn build_ech_client(
     host: &str,
     ips: &[String],
@@ -516,7 +529,7 @@ fn build_pinned_client(
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
 
-    let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
     let mut tls = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .map_err(|error| anyhow!("pinned tls config failed: {error}"))?
@@ -909,6 +922,7 @@ mod tests {
 
     /// 逐 IP 冒烟：每个 DoH hint 单独建 ECH client，连发 3 次，看是否有坏 IP。
     /// `cargo test --features host-fronting -- --ignored --nocapture ech_per_ip_smoke`
+    #[cfg(feature = "host-ech")]
     #[tokio::test]
     #[ignore]
     async fn ech_per_ip_smoke() {
@@ -933,6 +947,7 @@ mod tests {
     /// 联网冒烟：DoH 拿 ECHConfig → 建 client → GET `/` 应拿到真 API 的 400 JSON。
     /// 默认忽略，手动跑：
     /// `cargo test --features host-fronting -- --ignored --nocapture ech_live_smoke`
+    #[cfg(feature = "host-ech")]
     #[tokio::test]
     #[ignore]
     async fn ech_live_smoke() {

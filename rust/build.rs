@@ -2,14 +2,16 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const DOWNLOADS: [(&str, &str); 2] = [
+const DOWNLOADS: [(&str, &str, &str); 2] = [
     (
-        "https://github.com/deretame/Breeze-plugin-JmComic/blob/main/verison/v0.0.1/JmComic.bundle.cjs",
+        "https://cdn.jsdelivr.net/npm/breeze-plugin-jm-comic@0.1.4/dist/breeze-plugin-jm-comic.bundle.cjs",
         "JmComic.bundle.cjs",
+        "2a755407ef27269c142516fd35e26fad9302e6ccd40ff71e47c8fbd4b0c85c20",
     ),
     (
-        "https://github.com/deretame/Breeze-plugin-bikaComic/blob/main/version/v0.0.1/bikaComic.bundle.cjs",
+        "https://cdn.jsdelivr.net/npm/breeze-plugin-bika-comic@0.1.5/dist/breeze-plugin-bika-comic.bundle.cjs",
         "bikaComic.bundle.cjs",
+        "48f33b8825a92d5e8dd8879fd32045e4687afb3eed4003ac365bb588fc239b34",
     ),
 ];
 
@@ -24,12 +26,12 @@ fn main() {
     fs::create_dir_all(&assets_dir)
         .unwrap_or_else(|err| panic!("failed to create assets dir {:?}: {err}", assets_dir));
 
-    for (url, file_name) in DOWNLOADS {
-        download_to_file(url, &assets_dir.join(file_name));
+    for (url, file_name, sha256) in DOWNLOADS {
+        download_to_file(url, &assets_dir.join(file_name), sha256);
     }
 }
 
-fn download_to_file(url: &str, destination: &Path) {
+fn download_to_file(url: &str, destination: &Path, expected_sha256: &str) {
     let resolved_url = to_raw_github_url(url);
     let response = ureq::get(&resolved_url)
         .call()
@@ -39,6 +41,14 @@ fn download_to_file(url: &str, destination: &Path) {
     let mut bytes = Vec::new();
     std::io::copy(&mut reader, &mut bytes)
         .unwrap_or_else(|err| panic!("failed to read response from {resolved_url}: {err}"));
+
+    use sha2::Digest as _;
+    let actual_sha256 = format!("{:x}", sha2::Sha256::digest(&bytes));
+    if actual_sha256 != expected_sha256 {
+        panic!(
+            "plugin bundle checksum mismatch for {resolved_url}: expected {expected_sha256}, got {actual_sha256}"
+        );
+    }
 
     fs::write(destination, bytes)
         .unwrap_or_else(|err| panic!("failed to write {:?}: {err}", destination));
