@@ -167,10 +167,17 @@ class _PageCountWidgetState extends State<PageCountWidget> {
   }
 
   void _startTimer() {
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (mounted) {
-        _updateTime();
-      }
+    final now = DateTime.now();
+    final delay = Duration(
+      seconds: 60 - now.second,
+      milliseconds: -now.millisecond,
+    );
+    _timer = Timer(delay, () {
+      if (!mounted) return;
+      _updateTime();
+      _timer = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (mounted) _updateTime();
+      });
     });
   }
 
@@ -218,7 +225,10 @@ class _PageCountWidgetState extends State<PageCountWidget> {
         : 1;
     final currentDisplayPage = getDisplayPageNumber(
       slotIndex: pageIndex,
-      enableDoublePage: readSetting.doublePageMode,
+      enableDoublePage: effectiveDoublePageMode(
+        context,
+        readSetting.doublePageMode,
+      ),
     ).clamp(1, totalPageCount);
 
     final panel = _PageInfoPanel(

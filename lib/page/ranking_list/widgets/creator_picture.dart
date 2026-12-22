@@ -69,6 +69,12 @@ class CreatorPictureWidget extends StatelessWidget {
                       child: Image.file(
                         File(state.imagePath!),
                         fit: BoxFit.cover,
+                        cacheWidth:
+                            (50 * MediaQuery.devicePixelRatioOf(context))
+                                .round(),
+                        cacheHeight:
+                            (50 * MediaQuery.devicePixelRatioOf(context))
+                                .round(),
                       ),
                     ),
                   ),

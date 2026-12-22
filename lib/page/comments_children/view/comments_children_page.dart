@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/page/comments_children/comments_children.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/widgets/toast.dart';
 
 import '../../../main.dart';
@@ -56,7 +57,10 @@ class _CommentsChildrenPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('评论详情')),
+      appBar: AppBar(
+        toolbarHeight: isWatch(context) ? 42 : null,
+        title: const Text('评论详情'),
+      ),
       body: BlocBuilder<CommentsChildrenBloc, CommentsChildrenState>(
         builder: (context, state) {
           switch (state.status) {
@@ -123,12 +127,12 @@ class _CommentsChildrenPage extends StatelessWidget {
             borderRadius: BorderRadius.circular(16.0), // 圆角
           ),
           child: Container(
-            padding: EdgeInsets.all(16.0),
+            padding: EdgeInsets.all(isWatch(context) ? 10.0 : 16.0),
             child: Column(
               mainAxisSize: MainAxisSize.min, // 使对话框根据内容调整大小
               children: [
                 Text(title),
-                SizedBox(height: 16),
+                SizedBox(height: isWatch(context) ? 10 : 16),
                 Container(
                   decoration: BoxDecoration(
                     // color: Colors.grey[200], // 背景色
@@ -147,7 +151,7 @@ class _CommentsChildrenPage extends StatelessWidget {
                     ),
                   ),
                 ),
-                SizedBox(height: 16),
+                SizedBox(height: isWatch(context) ? 10 : 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [

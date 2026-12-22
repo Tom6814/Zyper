@@ -10,6 +10,7 @@ import 'package:zephyr/cubit/list_select.dart';
 import 'package:zephyr/cubit/string_select.dart';
 import 'package:zephyr/page/bookshelf/bookshelf.dart' hide SearchEnter;
 import 'package:zephyr/page/bookshelf/widgets/jm/jm_tab_bar.dart';
+import 'package:zephyr/util/device_watch.dart';
 
 import '../../../main.dart';
 import '../json/jm_cloud_favorite/jm_cloud_favorite_json.dart' show FolderList;
@@ -106,48 +107,65 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
       endDrawer: SideDrawer(),
       appBar: _appBar(),
       body: _body(),
-      floatingActionButton: settings.disableBika
+      floatingActionButton: settings.disableBika || isWatch(context)
           ? null
           : _floatingActionButton(),
     );
   }
 
-  PreferredSizeWidget _appBar() => AppBar(
-    toolbarHeight: 0,
-    bottom: PreferredSize(
-      preferredSize: const Size.fromHeight(kMinInteractiveDimension),
-      child: Row(
-        children: [
-          Expanded(
-            child: TabBar(
-              controller: _tabController,
-              tabs: const [
-                Tab(text: "收藏"),
-                Tab(text: "历史"),
-                Tab(text: "下载"),
-              ],
+  PreferredSizeWidget _appBar() {
+    final watchMode = isWatch(context);
+
+    return AppBar(
+      toolbarHeight: 0,
+      bottom: PreferredSize(
+        preferredSize: Size.fromHeight(
+          watchMode ? 44 : kMinInteractiveDimension,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: TabBar(
+                controller: _tabController,
+                labelStyle: TextStyle(fontSize: watchMode ? 12 : null),
+                tabs: const [
+                  Tab(text: "收藏"),
+                  Tab(text: "历史"),
+                  Tab(text: "下载"),
+                ],
+              ),
             ),
-          ),
-          BlocBuilder<StringSelectCubit, String>(
-            builder: (context, selectedString) {
-              return SizedBox(
-                width: 120,
-                child: Center(child: Text(selectedString)),
-              );
-            },
-          ),
-          Builder(
-            builder: (BuildContext context) {
-              return IconButton(
-                icon: const Icon(Icons.sort),
-                onPressed: () => Scaffold.of(context).openEndDrawer(), // 打开右侧抽屉
-              );
-            },
-          ),
-        ],
+            if (!watchMode)
+              BlocBuilder<StringSelectCubit, String>(
+                builder: (context, selectedString) {
+                  return SizedBox(
+                    width: 120,
+                    child: Center(child: Text(selectedString)),
+                  );
+                },
+              ),
+            if (watchMode &&
+                !objectbox.userSettingBox.get(1)!.globalSetting.disableBika)
+              IconButton(
+                icon: const Icon(Icons.compare_arrows, size: 20),
+                visualDensity: VisualDensity.compact,
+                onPressed: () =>
+                    eventBus.fire(BookShelfEvent(switchComicChoice: true)),
+              ),
+            Builder(
+              builder: (BuildContext context) {
+                return IconButton(
+                  icon: Icon(Icons.sort, size: watchMode ? 20 : null),
+                  visualDensity: watchMode ? VisualDensity.compact : null,
+                  onPressed: () => Scaffold.of(context).openEndDrawer(),
+                );
+              },
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _body() => Column(
     children: [

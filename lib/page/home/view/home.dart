@@ -10,6 +10,7 @@ import 'package:zephyr/page/search/cubit/search_cubit.dart';
 import 'package:zephyr/type/enum.dart';
 
 import '../../../config/global/global.dart';
+import '../../../util/device_watch.dart';
 import '../../../util/router/router.gr.dart';
 
 @RoutePage()
@@ -30,19 +31,42 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final globalSettingState = context.watch<GlobalSettingCubit>().state;
 
+    final watchMode = isWatch(context);
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(globalSettingState.comicChoice == 1 ? "哔咔漫画" : "禁漫首页"),
+        toolbarHeight: watchMode ? 44 : null,
+        title: Text(
+          globalSettingState.comicChoice == 1 ? "哔咔漫画" : "禁漫首页",
+          style: TextStyle(fontSize: watchMode ? 15 : null),
+        ),
         actions: [
-          IconButton(icon: const Icon(Icons.search), onPressed: () => search()),
+          IconButton(
+            icon: Icon(Icons.search, size: watchMode ? 21 : null),
+            visualDensity: watchMode ? VisualDensity.compact : null,
+            onPressed: () => search(),
+          ),
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert),
+            icon: Icon(Icons.more_vert, size: watchMode ? 21 : null),
             onSelected: (value) {
-              if (value == 'downloads') {
+              if (value == 'switch_source') {
+                _switchComic();
+              } else if (value == 'downloads') {
                 context.pushRoute(DownloadTaskRoute());
               }
             },
             itemBuilder: (context) => [
+              if (!globalSettingState.disableBika)
+                const PopupMenuItem<String>(
+                  value: 'switch_source',
+                  child: Row(
+                    children: [
+                      Icon(Icons.compare_arrows),
+                      SizedBox(width: 8),
+                      Text("切换图源"),
+                    ],
+                  ),
+                ),
               const PopupMenuItem<String>(
                 value: 'downloads',
                 child: Row(
@@ -62,7 +86,7 @@ class _HomePageState extends State<HomePage> {
         onRefresh: () async => eventBus.fire(RefreshCategories()),
         child: _buildBody(),
       ),
-      floatingActionButton: globalSettingState.disableBika
+      floatingActionButton: globalSettingState.disableBika || watchMode
           ? null
           : FloatingActionButton(
               heroTag: const ValueKey('switch_comic'),

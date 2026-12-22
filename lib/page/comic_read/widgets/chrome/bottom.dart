@@ -12,6 +12,7 @@ import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
 import 'package:zephyr/page/comic_read/method/jump_chapter.dart';
 import 'package:zephyr/type/pipe.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 
 import 'package:zephyr/main.dart';
 import 'package:zephyr/page/comic_read/widgets/settings/reader_settings_sheet.dart';
@@ -92,6 +93,7 @@ class _BottomWidgetState extends State<BottomWidget> {
     final bottomSafeHeight = context.bottomSafeHeight;
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isWideLayout = screenWidth >= 840;
+    final watchMode = isWatch(context);
     final topMaxWidth = (screenWidth * 0.56).clamp(380.0, 720.0).toDouble();
     final bottomMaxWidth = (screenWidth * (screenWidth >= 1200 ? 0.62 : 0.74))
         .clamp(560.0, 980.0)
@@ -108,12 +110,14 @@ class _BottomWidgetState extends State<BottomWidget> {
           curve: Curves.easeOutCubic,
           offset: isMenuVisible ? Offset.zero : const Offset(0, 1),
           child: Padding(
-            padding: EdgeInsets.only(bottom: 6 + bottomSafeHeight),
+            padding: EdgeInsets.only(
+              bottom: (watchMode ? 8 : 6) + bottomSafeHeight,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  padding: EdgeInsets.symmetric(horizontal: watchMode ? 8 : 10),
                   child: Align(
                     alignment: Alignment.center,
                     child: ConstrainedBox(
@@ -130,13 +134,13 @@ class _BottomWidgetState extends State<BottomWidget> {
                             isEnabled: jumpChapter.havePrev,
                             onTap: () => _jumpToChapter(true),
                           ),
-                          const SizedBox(width: 10),
+                          SizedBox(width: watchMode ? 5 : 10),
                           FloatingActionIconButton(
                             icon: Icons.home_rounded,
                             tooltip: '返回首页',
                             onPressed: () => popToRoot(context),
                           ),
-                          const SizedBox(width: 10),
+                          SizedBox(width: watchMode ? 5 : 10),
                           FloatingActionIconButton(
                             icon: Icons.list_alt_rounded,
                             tooltip: '跳转章节',
@@ -144,13 +148,13 @@ class _BottomWidgetState extends State<BottomWidget> {
                                 !(seriesList.isEmpty && widget.from == From.jm),
                             onPressed: _selectJumpChapter,
                           ),
-                          const SizedBox(width: 10),
+                          SizedBox(width: watchMode ? 5 : 10),
                           FloatingActionIconButton(
                             icon: Icons.tune_rounded,
                             tooltip: '阅读设置',
                             onPressed: _openSettingsPanel,
                           ),
-                          const SizedBox(width: 10),
+                          SizedBox(width: watchMode ? 5 : 10),
                           ChapterNavigationButton(
                             icon: Icons.skip_next_rounded,
                             tooltip: '下一章',
@@ -162,9 +166,9 @@ class _BottomWidgetState extends State<BottomWidget> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: watchMode ? 7 : 12),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  padding: EdgeInsets.symmetric(horizontal: watchMode ? 8 : 10),
                   child: Align(
                     alignment: Alignment.center,
                     child: ConstrainedBox(
@@ -229,13 +233,15 @@ class _BottomWidgetState extends State<BottomWidget> {
   }
 
   Future<void> _jumpToChapter(bool isPrev) async {
-    final dialogMessage = isPrev ? '上一章' : '下一章';
-    final result = await _bottomButtonDialog(
-      context,
-      '跳转',
-      '是否要跳转到$dialogMessage？',
-    );
-    if (!result) return;
+    if (!isWatch(context)) {
+      final dialogMessage = isPrev ? '上一章' : '下一章';
+      final result = await _bottomButtonDialog(
+        context,
+        '跳转',
+        '是否要跳转到$dialogMessage？',
+      );
+      if (!result) return;
+    }
     if (!mounted) return;
     jumpChapter.jumpToChapter(context, isPrev);
   }
@@ -403,7 +409,10 @@ class _FrostedCircleIconButton extends StatelessWidget {
           tooltip: tooltip,
           onPressed: isEnabled ? onPressed : null,
           style: IconButton.styleFrom(
-            fixedSize: const Size(44, 44),
+            fixedSize: Size(
+              isWatch(context) ? 38 : 44,
+              isWatch(context) ? 38 : 44,
+            ),
             shape: const CircleBorder(),
             foregroundColor: foregroundColor,
             backgroundColor: backgroundColor,
@@ -415,7 +424,7 @@ class _FrostedCircleIconButton extends StatelessWidget {
               color: colorScheme.outlineVariant.withValues(alpha: 0.35),
             ),
           ),
-          icon: Icon(icon),
+          icon: Icon(icon, size: isWatch(context) ? 20 : null),
         ),
       ),
     );

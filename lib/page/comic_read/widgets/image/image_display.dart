@@ -7,6 +7,7 @@ import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/page/comic_read/cubit/image_size_cubit.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
+import 'package:zephyr/util/device_watch.dart';
 
 class ImageDisplay extends StatefulWidget {
   final String imagePath;
@@ -100,8 +101,18 @@ class _ImageDisplayState extends State<ImageDisplay> {
     });
   }
 
+  int _decodeWidth(BuildContext context) {
+    final logicalWidth = MediaQuery.sizeOf(context).width;
+    final physicalWidth = logicalWidth * MediaQuery.devicePixelRatioOf(context);
+    final oversampling = isWatch(context) ? 1.75 : 2.0;
+    return (physicalWidth * oversampling).round().clamp(1, 4096).toInt();
+  }
+
   void _resolveImageMeta() {
-    final imageProvider = FileImage(File(widget.imagePath));
+    final imageProvider = ResizeImage(
+      FileImage(File(widget.imagePath)),
+      width: _decodeWidth(context),
+    );
     final newStream = imageProvider.resolve(ImageConfiguration.empty);
 
     final newListener = ImageStreamListener(
@@ -207,6 +218,7 @@ class _ImageDisplayState extends State<ImageDisplay> {
           File(widget.imagePath),
           width: width,
           fit: isColumn ? BoxFit.fill : BoxFit.contain,
+          cacheWidth: _decodeWidth(context),
           gaplessPlayback: true,
           frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
             if (wasSynchronouslyLoaded || frame != null) {

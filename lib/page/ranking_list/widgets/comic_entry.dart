@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:zephyr/page/ranking_list/widgets/comic_picture.dart';
 import 'package:zephyr/type/pipe.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/router/router.gr.dart';
 import 'package:zephyr/util/sundry.dart';
 
@@ -44,8 +45,9 @@ class _ComicEntryWidgetState extends State<ComicEntryWidget> {
   Widget build(BuildContext context) {
     final materialColorScheme = context.theme.colorScheme;
 
-    const double coverWidth = 100.0;
-    const double coverHeight = 133.0;
+    final watchMode = isWatch(context);
+    final double coverWidth = watchMode ? 72.0 : 100.0;
+    final double coverHeight = watchMode ? 96.0 : 133.0;
 
     return GestureDetector(
       onTap: () {
@@ -61,7 +63,7 @@ class _ComicEntryWidgetState extends State<ComicEntryWidget> {
         width: ((context.screenWidth / 10) * 9.5),
         margin: EdgeInsets.symmetric(
           horizontal: (context.screenWidth / 10) * 0.25,
-          vertical: 6.0,
+          vertical: watchMode ? 4.0 : 6.0,
         ),
         decoration: BoxDecoration(
           color: context.backgroundColor,
@@ -91,15 +93,17 @@ class _ComicEntryWidgetState extends State<ComicEntryWidget> {
                   path: comic.thumb.path,
                   id: comic.id,
                   pictureType: PictureType.cover,
+                  targetWidth: coverWidth,
+                  targetHeight: coverHeight,
                 ),
               ),
             ),
 
             Expanded(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: coverHeight),
+                constraints: BoxConstraints(minHeight: coverHeight),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                  padding: EdgeInsets.fromLTRB(watchMode ? 7 : 12, 6, 6, 6),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -109,9 +113,11 @@ class _ComicEntryWidgetState extends State<ComicEntryWidget> {
                         children: [
                           Text(
                             comic.title,
+                            maxLines: watchMode ? 2 : null,
+                            overflow: watchMode ? TextOverflow.ellipsis : null,
                             style: TextStyle(
                               color: context.textColor,
-                              fontSize: 14,
+                              fontSize: watchMode ? 13 : 14,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -119,18 +125,22 @@ class _ComicEntryWidgetState extends State<ComicEntryWidget> {
                           if (comic.author.toString() != '') ...[
                             Text(
                               comic.author.toString(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: materialColorScheme.primary,
-                                fontSize: 13,
+                                fontSize: watchMode ? 11 : 13,
                               ),
                             ),
                             const SizedBox(height: 2),
                           ],
                           Text(
                             _getCategories(comic.categories),
+                            maxLines: watchMode ? 2 : null,
+                            overflow: watchMode ? TextOverflow.ellipsis : null,
                             style: TextStyle(
                               color: context.textColor.withValues(alpha: 0.8),
-                              fontSize: 12,
+                              fontSize: watchMode ? 10 : 12,
                             ),
                           ),
                         ],
@@ -145,15 +155,15 @@ class _ComicEntryWidgetState extends State<ComicEntryWidget> {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.favorite,
                                 color: Colors.red,
-                                size: 20.0,
+                                size: watchMode ? 15.0 : 20.0,
                               ),
                               const SizedBox(width: 4.0),
                               Text(
                                 "$_type：${comic.leaderboardCount}",
-                                style: const TextStyle(fontSize: 12),
+                                style: TextStyle(fontSize: watchMode ? 10 : 12),
                               ),
                             ],
                           ),
@@ -163,7 +173,7 @@ class _ComicEntryWidgetState extends State<ComicEntryWidget> {
                               "完结",
                               style: TextStyle(
                                 color: materialColorScheme.tertiary,
-                                fontSize: 12,
+                                fontSize: watchMode ? 10 : 12,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),

@@ -84,17 +84,18 @@ class _ReadModeSection extends StatelessWidget {
             ),
           ],
         ),
-        _SettingsSwitchTile(
-          title: '双页阅读',
-          subtitle: '在当前阅读模式中启用双页并排',
-          value: globalSettingState.readSetting.doublePageMode,
-          onChanged: (value) {
-            globalSettingCubit.updateReadSetting(
-              (current) => current.copyWith(doublePageMode: value),
-            );
-            changePageIndex(0);
-          },
-        ),
+        if (!isWatch(context))
+          _SettingsSwitchTile(
+            title: '双页阅读',
+            subtitle: '在当前阅读模式中启用双页并排',
+            value: globalSettingState.readSetting.doublePageMode,
+            onChanged: (value) {
+              globalSettingCubit.updateReadSetting(
+                (current) => current.copyWith(doublePageMode: value),
+              );
+              changePageIndex(0);
+            },
+          ),
       ],
     );
   }

@@ -10,6 +10,7 @@ import 'package:zephyr/page/more/json/jm/jm_user_info_json.dart'
     show JmUserInfoJson;
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/type/pipe.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/dialog.dart';
 import 'package:zephyr/util/json/json_dispose.dart';
 import 'package:zephyr/widgets/toast.dart';
@@ -126,9 +127,12 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final watchMode = isWatch(context);
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(title),
+        toolbarHeight: watchMode ? 42 : null,
+        title: Text(title, style: TextStyle(fontSize: watchMode ? 15 : null)),
         actions: [
           IconButton(
             icon: Icon(Icons.settings),
@@ -136,69 +140,68 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start, // 子组件在水平方向上靠左对齐
-          children: <Widget>[
-            // 账号输入框
-            TextField(
-              controller: _account,
-              decoration: InputDecoration(
-                labelText: from == From.bika ? '账号' : '用户名',
-                border: const OutlineInputBorder(),
+      body: ListView(
+        padding: EdgeInsets.all(watchMode ? 8 : 16),
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start, // 子组件在水平方向上靠左对齐
+            children: <Widget>[
+              // 账号输入框
+              TextField(
+                controller: _account,
+                decoration: InputDecoration(
+                  labelText: from == From.bika ? '账号' : '用户名',
+                  border: const OutlineInputBorder(),
+                ),
               ),
-            ),
-            const SizedBox(height: 20), // 用于添加空间
-            // 密码输入框
-            TextField(
-              controller: _password,
-              decoration: const InputDecoration(
-                labelText: '密码',
-                border: OutlineInputBorder(),
+              SizedBox(height: watchMode ? 10 : 20), // 用于添加空间
+              // 密码输入框
+              TextField(
+                controller: _password,
+                decoration: const InputDecoration(
+                  labelText: '密码',
+                  border: OutlineInputBorder(),
+                ),
+                obscureText: true, // 隐藏输入内容
               ),
-              obscureText: true, // 隐藏输入内容
-            ),
-            const SizedBox(height: 10), // 用于添加空间
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center, // 设置Row中的内容水平居中
-              children: [
-                TextButton(onPressed: _submitForm, child: const Text('登录')),
-              ],
-            ),
-            const SizedBox(height: 10), // 用于添加空间
-            Expanded(
-              child: Container(), // 占据剩余空间
-            ),
-            // 注册和找回密码链接
-            Container(
-              alignment: AlignmentDirectional.bottomCenter,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              SizedBox(height: watchMode ? 4 : 10), // 用于添加空间
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center, // 设置Row中的内容水平居中
                 children: [
-                  TextButton(
-                    onPressed: from == From.bika
-                        ? () => context.pushRoute(RegisterRoute())
-                        : null,
-                    child: const Text('注册账号'),
-                  ),
-                  TextButton(
-                    onPressed: from == From.bika
-                        ? () {
-                            commonDialog(
-                              context,
-                              "找回密码",
-                              "哔咔实际上已经无法找回密码，所以这个功能实际上不存在。",
-                            );
-                          }
-                        : null,
-                    child: const Text('找回密码'),
-                  ),
+                  TextButton(onPressed: _submitForm, child: const Text('登录')),
                 ],
               ),
-            ),
-          ],
-        ),
+              SizedBox(height: watchMode ? 8 : 10), // 用于添加空间
+              // 注册和找回密码链接
+              Container(
+                alignment: AlignmentDirectional.bottomCenter,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    TextButton(
+                      onPressed: from == From.bika
+                          ? () => context.pushRoute(RegisterRoute())
+                          : null,
+                      child: const Text('注册账号'),
+                    ),
+                    TextButton(
+                      onPressed: from == From.bika
+                          ? () {
+                              commonDialog(
+                                context,
+                                "找回密码",
+                                "哔咔实际上已经无法找回密码，所以这个功能实际上不存在。",
+                              );
+                            }
+                          : null,
+                      child: const Text('找回密码'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

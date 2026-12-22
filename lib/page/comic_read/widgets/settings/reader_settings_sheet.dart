@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 
 part 'reader_settings_gesture_tab.dart';
 part 'reader_settings_info_tab.dart';
@@ -34,14 +35,20 @@ class _ReaderSettingsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mediaQuery = MediaQuery.of(context);
-    final maxHeight = mediaQuery.size.height * 0.7;
+    final watchMode = isWatch(context);
+    final maxHeight = mediaQuery.size.height * (watchMode ? 0.9 : 0.7);
     final isAndroidPhone =
         !kIsWeb && Platform.isAndroid && mediaQuery.size.shortestSide < 600;
 
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+        padding: EdgeInsets.fromLTRB(
+          watchMode ? 4 : 12,
+          watchMode ? 4 : 8,
+          watchMode ? 4 : 12,
+          watchMode ? 6 : 12,
+        ),
         child: SizedBox(
           height: maxHeight,
           child: _ReaderSettingsCard(
@@ -71,7 +78,7 @@ class _ReaderSettingsCard extends StatelessWidget {
       color: colorScheme.surface.withValues(alpha: 0.96),
       elevation: 16,
       shadowColor: Colors.black.withValues(alpha: 0.24),
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(isWatch(context) ? 18 : 24),
       clipBehavior: Clip.antiAlias,
       child: DefaultTabController(
         length: 3,
@@ -104,7 +111,12 @@ class _ReaderSettingsHeader extends StatelessWidget {
     final colorScheme = context.theme.colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: EdgeInsets.fromLTRB(
+        isWatch(context) ? 8 : 16,
+        isWatch(context) ? 8 : 12,
+        isWatch(context) ? 8 : 16,
+        0,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -120,9 +132,11 @@ class _ReaderSettingsHeader extends StatelessWidget {
           ),
           TabBar(
             dividerColor: Colors.transparent,
-            labelStyle: context.theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+            labelStyle:
+                (isWatch(context)
+                        ? context.theme.textTheme.labelSmall
+                        : context.theme.textTheme.titleSmall)
+                    ?.copyWith(fontWeight: FontWeight.w700),
             tabs: const [
               Tab(text: '阅读设置'),
               Tab(text: '手势'),
@@ -172,7 +186,12 @@ class _SettingsTabContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+      padding: EdgeInsets.fromLTRB(
+        isWatch(context) ? 8 : 16,
+        0,
+        isWatch(context) ? 8 : 16,
+        isWatch(context) ? 10 : 20,
+      ),
       child: child,
     );
   }

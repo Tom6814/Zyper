@@ -18,6 +18,8 @@ class MyTaskHandler extends TaskHandler {
   final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
   late AndroidProgressReporter _reporter;
   final DownloadQueueManager _manager = DownloadQueueManager.instance;
+  String? _lastNotificationTitle;
+  String? _lastNotificationText;
 
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
@@ -48,6 +50,12 @@ class MyTaskHandler extends TaskHandler {
 
   @override
   void onRepeatEvent(DateTime timestamp) {
+    if (_lastNotificationTitle == _reporter.comicName &&
+        _lastNotificationText == _reporter.message) {
+      return;
+    }
+    _lastNotificationTitle = _reporter.comicName;
+    _lastNotificationText = _reporter.message;
     FlutterForegroundTask.updateService(
       notificationTitle: _reporter.comicName,
       notificationText: _reporter.message,

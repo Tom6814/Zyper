@@ -51,7 +51,10 @@ extension _ComicReadViewPart on _ComicReadPageState {
       final totalSlots = cubit.state.totalSlots;
       if (totalSlots <= 0) return;
 
-      final enableDoublePage = globalSettingState.readSetting.doublePageMode;
+      final enableDoublePage = effectiveDoublePageMode(
+        context,
+        globalSettingState.readSetting.doublePageMode,
+      );
       final targetIndex = getSlotIndexFromStoredHistoryPage(
         storedHistoryPage: historyIndex,
         enableDoublePage: enableDoublePage,

@@ -7,6 +7,7 @@ import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/type/pipe.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
 import 'package:zephyr/util/desktop/window_logic.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/sundry.dart';
 import 'package:zephyr/widgets/toast.dart';
 
@@ -31,10 +32,10 @@ class _KeywordWidgetState extends State<KeywordWidget>
     super.build(context);
 
     return Padding(
-      padding: const EdgeInsets.all(10.0),
+      padding: EdgeInsets.all(isWatch(context) ? 6.0 : 10.0),
       child: Wrap(
-        spacing: 10,
-        runSpacing: isDesktop ? 5.0 : 0.0,
+        spacing: isWatch(context) ? 6 : 10,
+        runSpacing: isDesktop ? 5.0 : (isWatch(context) ? 2.0 : 0.0),
         children: List.generate(widget.keywords.length, (index) {
           return GestureDetector(
             onTap: () {
@@ -61,7 +62,7 @@ class _KeywordWidgetState extends State<KeywordWidget>
               label: Text(
                 widget.keywords[index].let(t2s),
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: isWatch(context) ? 11 : 12,
                   color: context.theme.colorScheme.primary,
                 ),
               ),

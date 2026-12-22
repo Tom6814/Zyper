@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/util/debouncer.dart';
+import 'package:zephyr/util/device_watch.dart';
 
 import 'comic_simplify_entry.dart';
 import 'comic_simplify_entry_info.dart';
@@ -11,9 +12,13 @@ SliverGridDelegate buildComicSimplifyEntryGridDelegate({
   double childAspectRatio = 0.75,
 }) {
   return SliverGridDelegateWithMaxCrossAxisExtent(
-    maxCrossAxisExtent: isTabletWithOutContext() ? 200.0 : 150.0,
-    mainAxisSpacing: mainAxisSpacing,
-    crossAxisSpacing: crossAxisSpacing,
+    maxCrossAxisExtent: isWatchWithOutContext()
+        ? 118.0
+        : isTabletWithOutContext()
+        ? 200.0
+        : 150.0,
+    mainAxisSpacing: isWatchWithOutContext() ? 8 : mainAxisSpacing,
+    crossAxisSpacing: isWatchWithOutContext() ? 8 : crossAxisSpacing,
     childAspectRatio: childAspectRatio,
   );
 }

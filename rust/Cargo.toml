@@ -32,7 +32,7 @@ zhconv = "0.4.1"
 lazy_static = "1.5.0"
 flate2 = "1.1.9"
 zstd = "0.13.3"
-rquickjs_playground = { path = "../rquickjs_playground" }
+rquickjs_playground = { path = "rquickjs_playground" }
 chrono = "0.4.44"
 terminal_size = "0.4.3"
 webp = "0.3.1"
@@ -58,3 +58,7 @@ opt-level = 1
 
 # 减少增量编译生成的碎片文件
 incremental = true
+
+[patch.crates-io]
+# quickjs-ng fork：提供字节码版本访问器，并包含上游性能修复。
+rquickjs-sys = { git = "https://github.com/deretame/breeze-rquickjs-sys", rev = "e26cb76ba763f398cd3187c8bd1b508b23af3816" }

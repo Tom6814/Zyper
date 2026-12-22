@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Page;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/donwload_task/bloc/dowload_task_bloc.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/widgets/toast.dart';
 
 @RoutePage()
@@ -24,26 +25,35 @@ class _DownloadTaskView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("下载任务")),
+      appBar: AppBar(
+        toolbarHeight: isWatch(context) ? 42 : null,
+        title: Text(
+          "下载任务",
+          style: TextStyle(fontSize: isWatch(context) ? 15 : null),
+        ),
+      ),
       body: BlocBuilder<DowloadTaskBloc, DowloadTaskState>(
         builder: (context, state) {
           return state.when(
             initial: () => const Center(child: CircularProgressIndicator()),
             loaded: (tasks, pendingCount) {
               if (tasks.isEmpty) {
-                return const Center(
+                return Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
                         Icons.download_outlined,
-                        size: 64,
+                        size: isWatch(context) ? 42 : 64,
                         color: Colors.grey,
                       ),
                       SizedBox(height: 16),
                       Text(
                         "暂无下载任务",
-                        style: TextStyle(color: Colors.grey, fontSize: 16),
+                        style: TextStyle(
+                          color: Colors.grey,
+                          fontSize: isWatch(context) ? 13 : 16,
+                        ),
                       ),
                     ],
                   ),
@@ -60,13 +70,13 @@ class _DownloadTaskView extends StatelessWidget {
               return CustomScrollView(
                 slivers: [
                   if (downloadingTasks.isNotEmpty) ...[
-                    const SliverToBoxAdapter(
+                    SliverToBoxAdapter(
                       child: Padding(
                         padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
                         child: Text(
                           "正在下载",
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: isWatch(context) ? 11 : 14,
                             fontWeight: FontWeight.bold,
                             color: Colors.blue,
                           ),
@@ -89,8 +99,8 @@ class _DownloadTaskView extends StatelessWidget {
                         padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
                         child: Text(
                           "等待中 (${pendingTasks.length})",
-                          style: const TextStyle(
-                            fontSize: 14,
+                          style: TextStyle(
+                            fontSize: isWatch(context) ? 11 : 14,
                             fontWeight: FontWeight.bold,
                             color: Colors.grey,
                           ),
@@ -131,8 +141,16 @@ class _DownloadingTaskTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      margin: EdgeInsets.symmetric(
+        horizontal: isWatch(context) ? 4 : 8,
+        vertical: isWatch(context) ? 2 : 4,
+      ),
       child: ListTile(
+        dense: isWatch(context),
+        visualDensity: isWatch(context) ? VisualDensity.compact : null,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: isWatch(context) ? 8 : 16,
+        ),
         leading: CircleAvatar(
           backgroundColor: Colors.blue,
           child: SizedBox(
@@ -201,8 +219,16 @@ class _PendingTaskTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      margin: EdgeInsets.symmetric(
+        horizontal: isWatch(context) ? 4 : 8,
+        vertical: isWatch(context) ? 2 : 4,
+      ),
       child: ListTile(
+        dense: isWatch(context),
+        visualDensity: isWatch(context) ? VisualDensity.compact : null,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: isWatch(context) ? 8 : 16,
+        ),
         leading: CircleAvatar(
           backgroundColor: Colors.orange,
           child: Icon(Icons.hourglass_empty, color: Colors.white),

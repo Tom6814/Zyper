@@ -40,7 +40,8 @@ Future<GithubReleaseJson> getCloudVersion({
 }) async {
   const releasesApi = "https://api.github.com/repos/deretame/Breeze/releases";
 
-  while (true) {
+  Object? lastError;
+  for (var attempt = 0; attempt < 2; attempt++) {
     try {
       final activeAccelerator =
           accelerator ??
@@ -57,7 +58,6 @@ Future<GithubReleaseJson> getCloudVersion({
       final userAgent = await GithubUpdateAccelerator.createGithubUserAgent();
       final requestUrls = activeAccelerator.requestCandidates(releasesApi);
 
-      Object? lastError;
       for (final requestUrl in requestUrls) {
         try {
           final response = await Dio()
@@ -81,13 +81,17 @@ Future<GithubReleaseJson> getCloudVersion({
           logger.w('获取云端版本失败: $requestUrl', error: e, stackTrace: stackTrace);
         }
       }
-
-      throw lastError ?? Exception('无法获取云端版本信息');
     } catch (e) {
+      lastError = e;
       logger.e(e);
-      await Future.delayed(const Duration(minutes: 5));
+    }
+
+    if (attempt == 0) {
+      await Future.delayed(const Duration(seconds: 15));
     }
   }
+
+  throw lastError ?? Exception('无法获取云端版本信息');
 }
 
 bool isUpdateAvailable(String cloudVersion, String localVersion) {

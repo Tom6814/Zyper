@@ -9,6 +9,7 @@ import 'package:zephyr/page/jm/jm_ranking/view/jm_ranking.dart';
 import 'package:zephyr/page/jm/jm_ranking/widget/comic_filter_dialog.dart';
 import 'package:zephyr/page/ranking_list/cubit/comic_filter_cubit.dart';
 import 'package:zephyr/page/ranking_list/ranking_list.dart';
+import 'package:zephyr/util/device_watch.dart';
 
 @RoutePage()
 class RankingListPage extends StatefulWidget {
@@ -45,13 +46,33 @@ class _HotTabBarState extends State<HotTabBar> {
     final globlalSettingCubit = context.read<GlobalSettingCubit>();
     final globalSettingState = context.watch<GlobalSettingCubit>().state;
 
+    final watchMode = isWatch(context);
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(globalSettingState.comicChoice == 1 ? "哔咔排行榜" : "禁漫排行榜"),
+        toolbarHeight: watchMode ? 44 : null,
+        title: Text(
+          globalSettingState.comicChoice == 1 ? "哔咔排行榜" : "禁漫排行榜",
+          style: TextStyle(fontSize: watchMode ? 14 : null),
+        ),
         actions: [
+          if (watchMode && !globalSettingState.disableBika)
+            IconButton(
+              icon: const Icon(Icons.compare_arrows, size: 20),
+              visualDensity: VisualDensity.compact,
+              onPressed: () {
+                globlalSettingCubit.updateState(
+                  (current) => current.copyWith(
+                    comicChoice: globalSettingState.comicChoice == 1 ? 2 : 1,
+                  ),
+                );
+                eventBus.fire(BookShelfEvent());
+              },
+            ),
           if (globalSettingState.comicChoice == 2)
             IconButton(
-              icon: const Icon(Icons.filter_alt),
+              icon: Icon(Icons.filter_alt, size: watchMode ? 20 : null),
+              visualDensity: watchMode ? VisualDensity.compact : null,
               onPressed: () async {
                 final List<String>? result = await showDialog<List<String>>(
                   context: context,
@@ -76,7 +97,7 @@ class _HotTabBarState extends State<HotTabBar> {
               categoryId: _currentFilter[0],
               sortId: _currentFilter[1],
             ),
-      floatingActionButton: globalSettingState.disableBika
+      floatingActionButton: globalSettingState.disableBika || watchMode
           ? null
           : FloatingActionButton(
               heroTag: Uuid().v4(),

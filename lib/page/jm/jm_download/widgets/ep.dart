@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:zephyr/page/comic_info/json/jm/jm_comic_info_json.dart';
 import 'package:zephyr/type/pipe.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 
 class EpsWidget extends StatefulWidget {
   final Series series;
@@ -41,6 +42,7 @@ class _EpsWidgetState extends State<EpsWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final watchMode = isWatch(context);
     return InkWell(
       onTap: () {
         setState(() {
@@ -51,7 +53,7 @@ class _EpsWidgetState extends State<EpsWidget> {
       child: Container(
         width: double.infinity,
         margin: EdgeInsets.symmetric(horizontal: 0),
-        padding: EdgeInsets.all(12),
+        padding: EdgeInsets.all(watchMode ? 8 : 12),
         decoration: BoxDecoration(
           color: context.backgroundColor,
           borderRadius: BorderRadius.circular(10),
@@ -67,6 +69,10 @@ class _EpsWidgetState extends State<EpsWidget> {
           crossAxisAlignment: CrossAxisAlignment.center, // 改为整体居中
           children: <Widget>[
             Checkbox(
+              visualDensity: watchMode ? VisualDensity.compact : null,
+              materialTapTargetSize: watchMode
+                  ? MaterialTapTargetSize.shrinkWrap
+                  : null,
               value: _isChecked,
               onChanged: (bool? value) {
                 setState(() {
@@ -75,16 +81,19 @@ class _EpsWidgetState extends State<EpsWidget> {
                 widget.onUpdateDownloadInfo(widget.series.id.let(toInt));
               },
             ),
-            SizedBox(width: 12),
+            SizedBox(width: watchMode ? 6 : 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
                     widget.series.name,
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontSize: watchMode ? 13 : 16,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                  SizedBox(height: 4),
+                  SizedBox(height: watchMode ? 0 : 4),
                 ],
               ),
             ),

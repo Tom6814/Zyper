@@ -5,19 +5,28 @@ import 'package:uuid/uuid.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
 import 'package:zephyr/page/search/widget/advanced_search_dialog.dart';
 import 'package:zephyr/page/search_result/bloc/search_bloc.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/router/router.gr.dart';
 import 'package:zephyr/util/search_setting_utils.dart';
 
 class SearchResultBar extends StatelessWidget implements PreferredSizeWidget {
   final SearchEvent searchEvent;
+  final bool compact;
 
-  const SearchResultBar({super.key, required this.searchEvent});
+  const SearchResultBar({
+    super.key,
+    required this.searchEvent,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
+    final watchMode = compact || isWatch(context);
+
     return AppBar(
+      toolbarHeight: watchMode ? 42 : kToolbarHeight,
       elevation: 0,
       scrolledUnderElevation: 0,
       backgroundColor: colorScheme.surface,
@@ -28,11 +37,12 @@ class SearchResultBar extends StatelessWidget implements PreferredSizeWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8.0),
         child: Row(
           children: [
-            // 左侧返回按钮
-            IconButton(
-              icon: const Icon(Icons.arrow_back),
-              onPressed: () => context.maybePop(),
-            ),
+            // 手表使用系统实体返回键，节省顶部宽度。
+            if (!watchMode)
+              IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => context.maybePop(),
+              ),
 
             // 中间伪装的搜索框 (点击返回上一页)
             Expanded(
@@ -55,29 +65,33 @@ class SearchResultBar extends StatelessWidget implements PreferredSizeWidget {
                   }
                 },
                 child: Container(
-                  height: 48,
+                  height: watchMode ? 34 : 48,
                   decoration: BoxDecoration(
                     color: colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(24),
                   ),
                   child: Row(
                     children: [
-                      const SizedBox(width: 16),
-                      Icon(Icons.search, color: colorScheme.onSurfaceVariant),
-                      const SizedBox(width: 8),
+                      SizedBox(width: watchMode ? 8 : 16),
+                      Icon(
+                        Icons.search,
+                        size: watchMode ? 18 : null,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      SizedBox(width: watchMode ? 4 : 8),
                       Expanded(
                         child: Text(
                           searchEvent.searchStates.searchKeyword,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: watchMode ? 13 : 16,
                             color: colorScheme.onSurface,
                             fontWeight: FontWeight.normal,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      SizedBox(width: watchMode ? 8 : 16),
                     ],
                   ),
                 ),
@@ -86,12 +100,14 @@ class SearchResultBar extends StatelessWidget implements PreferredSizeWidget {
 
             // 右侧高级搜索按钮
             IconButton(
+              visualDensity: watchMode ? VisualDensity.compact : null,
+              iconSize: watchMode ? 20 : null,
               icon: const Icon(Icons.tune),
               onPressed: () {
                 _search(context);
               },
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: watchMode ? 2 : 8),
           ],
         ),
       ),
@@ -132,5 +148,6 @@ class SearchResultBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 1); // 高度要加上分割线
+  Size get preferredSize =>
+      Size.fromHeight((compact ? 42 : kToolbarHeight) + 1); // 高度要加上分割线
 }

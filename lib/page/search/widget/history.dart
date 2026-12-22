@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/page/search/method/on_search.dart';
+import 'package:zephyr/util/device_watch.dart';
 
 class HistoryWidget extends StatefulWidget {
   const HistoryWidget({super.key});
@@ -18,17 +19,24 @@ class _HistoryWidgetState extends State<HistoryWidget> {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
     final globalSettingState = context.watch<GlobalSettingCubit>().state;
+    final watchMode = isWatch(context);
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
+          padding: EdgeInsets.fromLTRB(
+            watchMode ? 8 : 16,
+            watchMode ? 6 : 12,
+            4,
+            0,
+          ),
           child: Row(
             children: [
               Text(
                 '搜索历史',
                 style: textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
+                  fontSize: watchMode ? 13 : null,
                 ),
               ),
               const Spacer(),
@@ -87,13 +95,14 @@ class _HistoryWidgetState extends State<HistoryWidget> {
   }
 
   Widget _buildEmpty() {
+    final watchMode = isWatch(context);
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
             Icons.manage_search,
-            size: 64,
+            size: watchMode ? 42 : 64,
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
           ),
           const SizedBox(height: 16),
@@ -109,16 +118,20 @@ class _HistoryWidgetState extends State<HistoryWidget> {
   }
 
   Widget _buildHistoryList(List<String> historyList) {
+    final watchMode = isWatch(context);
     final sortedHistory = _isNewestFirst
         ? historyList
         : historyList.reversed.toList();
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: EdgeInsets.symmetric(
+        horizontal: watchMode ? 8 : 16,
+        vertical: watchMode ? 5 : 8,
+      ),
       child: SizedBox(
         width: double.infinity,
         child: Wrap(
-          spacing: 12.0,
-          runSpacing: 12.0,
+          spacing: watchMode ? 7.0 : 12.0,
+          runSpacing: watchMode ? 7.0 : 12.0,
           alignment: WrapAlignment.start,
           children: sortedHistory.map((historyItem) {
             final splitItem = historyItem.split("&&");
@@ -131,7 +144,7 @@ class _HistoryWidgetState extends State<HistoryWidget> {
                 label: Text(keyword),
                 labelStyle: TextStyle(
                   color: Theme.of(context).colorScheme.onSurface,
-                  fontSize: 14,
+                  fontSize: watchMode ? 11 : 14,
                 ),
                 backgroundColor: Theme.of(
                   context,

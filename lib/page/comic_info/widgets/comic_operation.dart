@@ -10,6 +10,7 @@ import 'package:zephyr/page/comic_info/json/normal/normal_comic_all_info.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/type/pipe.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/json/json_dispose.dart';
 import 'package:zephyr/util/router/router.gr.dart';
 
@@ -49,17 +50,22 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final watchMode = isWatch(context);
+
     return LimitedBox(
       maxWidth: context.screenWidth * (48 / 50),
-      maxHeight: 50,
+      maxHeight: watchMode ? 46 : 50,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: <Widget>[
           Column(
             children: <Widget>[
-              const Icon(Icons.remove_red_eye, size: 24.0),
+              Icon(Icons.remove_red_eye, size: watchMode ? 20.0 : 24.0),
               const SizedBox(height: 2),
-              Text('${normalComicInfo.totalViews}'),
+              Text(
+                '${normalComicInfo.totalViews}',
+                style: TextStyle(fontSize: watchMode ? 10 : null),
+              ),
             ],
           ),
           Column(
@@ -71,11 +77,14 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
                 child: Icon(
                   isLiked ? Icons.favorite : Icons.favorite_border,
                   color: isLiked ? Colors.red : context.textColor,
-                  size: 24.0,
+                  size: watchMode ? 20.0 : 24.0,
                 ),
               ),
               const SizedBox(height: 2),
-              Text('${normalComicInfo.totalLikes}'),
+              Text(
+                '${normalComicInfo.totalLikes}',
+                style: TextStyle(fontSize: watchMode ? 10 : null),
+              ),
             ],
           ),
           Column(
@@ -103,10 +112,13 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
                     );
                   }
                 },
-                child: const Icon(Icons.comment_sharp, size: 24.0),
+                child: Icon(Icons.comment_sharp, size: watchMode ? 20.0 : 24.0),
               ),
               const SizedBox(height: 2),
-              Text('${normalComicInfo.totalComments}'),
+              Text(
+                '${normalComicInfo.totalComments}',
+                style: TextStyle(fontSize: watchMode ? 10 : null),
+              ),
             ],
           ),
           Column(
@@ -118,11 +130,11 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
                 child: Icon(
                   isCollected ? Icons.star : Icons.star_border,
                   color: isCollected ? Colors.yellow : context.textColor,
-                  size: 24.0,
+                  size: watchMode ? 20.0 : 24.0,
                 ),
               ),
               const SizedBox(height: 2),
-              const Text('收藏'),
+              Text('收藏', style: TextStyle(fontSize: watchMode ? 10 : null)),
             ],
           ),
           Column(
@@ -142,10 +154,13 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
                     context.pushRoute(JmDownloadRoute(jmComicInfoJson: temp));
                   }
                 },
-                child: const Icon(Icons.cloud_download_outlined, size: 24.0),
+                child: Icon(
+                  Icons.cloud_download_outlined,
+                  size: watchMode ? 20.0 : 24.0,
+                ),
               ),
               const SizedBox(height: 2),
-              const Text('下载'),
+              Text('下载', style: TextStyle(fontSize: watchMode ? 10 : null)),
             ],
           ),
         ],

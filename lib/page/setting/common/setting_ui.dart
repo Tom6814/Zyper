@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:zephyr/util/device_watch.dart';
 
-const EdgeInsets kSettingPagePadding = EdgeInsets.fromLTRB(16, 12, 16, 24);
+EdgeInsets settingPagePadding(BuildContext context) {
+  return isWatch(context)
+      ? const EdgeInsets.fromLTRB(6, 6, 6, 14)
+      : const EdgeInsets.fromLTRB(16, 12, 16, 24);
+}
 
 const WidgetStateProperty<Icon> kSettingSwitchThumbIcon =
     WidgetStateProperty<Icon>.fromMap(<WidgetStatesConstraint, Icon>{
@@ -28,7 +33,9 @@ class SettingSectionCard extends StatelessWidget {
       child: Column(
         children: [
           ListTile(
-            leading: Icon(icon),
+            dense: isWatch(context),
+            visualDensity: isWatch(context) ? VisualDensity.compact : null,
+            leading: Icon(icon, size: isWatch(context) ? 20 : null),
             title: Text(
               title,
               style: const TextStyle(fontWeight: FontWeight.w600),

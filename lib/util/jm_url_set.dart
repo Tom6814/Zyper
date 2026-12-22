@@ -3,17 +3,23 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:zephyr/config/jm/config.dart';
 import 'package:zephyr/main.dart';
-import 'package:zephyr/network/http/jm/http_request.dart';
 import 'package:zephyr/network/http/picture/picture.dart';
 import 'package:zephyr/src/rust/api/qjs.dart';
 import 'package:zephyr/util/direct_dio.dart';
+import 'package:zephyr/util/qjs_runtime_manager.dart';
 
 const _kQjsRuntimeCancelled = '__QJS_RUNTIME_CANCELLED__';
 const _kDownloadTaskCancelled = '__DOWNLOAD_TASK_CANCELLED__';
+
+Future<String> _debugJmJsUrl() async {
+  final prefs = await SharedPreferences.getInstance();
+  return prefs.getString('debug_jm_url') ?? '';
+}
 
 Future<int> _getFastestUrlIndexByQjs(
   List<String> urls, {
@@ -21,18 +27,22 @@ Future<int> _getFastestUrlIndexByQjs(
 }) async {
   final argsJson = jsonEncode([urls]);
 
-  final raw = kDebugMode
-      ? await qjsCallOnce(
-          runtimeName: qjsRuntimeName,
-          bundleJs: (await directDio.get(await jmJsUrl)).data,
-          fnPath: 'getFastestUrlIndex',
-          argsJson: argsJson,
-        )
-      : await qjsCall(
-          runtimeName: qjsRuntimeName,
-          fnPath: 'getFastestUrlIndex',
-          argsJson: argsJson,
-        );
+  String raw;
+  if (kDebugMode) {
+    raw = await qjsCallOnce(
+      runtimeName: qjsRuntimeName,
+      bundleJs: (await directDio.get(await _debugJmJsUrl())).data,
+      fnPath: 'getFastestUrlIndex',
+      argsJson: argsJson,
+    );
+  } else {
+    await ensureBuiltInQjsRuntime(qjsRuntimeName);
+    raw = await qjsCall(
+      runtimeName: qjsRuntimeName,
+      fnPath: 'getFastestUrlIndex',
+      argsJson: argsJson,
+    );
+  }
 
   final decoded = jsonDecode(raw);
   if (decoded is int) {
@@ -72,6 +82,24 @@ Future<int> getFastestUrlIndex(
 
 bool _isQjsRuntimeCancelledError(Object error) {
   return error.toString().contains(_kQjsRuntimeCancelled);
+}
+
+Future<void>? _fastestUrlsMeasurementFuture;
+
+Future<void> ensureJmFastestUrlsOnce({
+  String qjsRuntimeName = 'jmComic',
+}) async {
+  _fastestUrlsMeasurementFuture ??= Future.wait([
+    setFastestUrlIndex(qjsRuntimeName: qjsRuntimeName),
+    setFastestImagesUrlIndex(qjsRuntimeName: qjsRuntimeName),
+  ]);
+  try {
+    await _fastestUrlsMeasurementFuture;
+  } catch (e) {
+    _fastestUrlsMeasurementFuture = null;
+    if (_isQjsRuntimeCancelledError(e)) rethrow;
+    logger.e('禁漫线路测速失败，继续使用默认线路', error: e);
+  }
 }
 
 Future<void> setFastestUrlIndex({String qjsRuntimeName = 'jmComic'}) async {

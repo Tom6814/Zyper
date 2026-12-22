@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:zephyr/page/bookshelf/widgets/categories_select.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
 import 'package:zephyr/type/enum.dart';
+import 'package:zephyr/util/device_watch.dart';
 
 class AdvancedSearchDialog extends StatefulWidget {
   final SearchStates initialState;
@@ -105,46 +106,49 @@ class _AdvancedSearchDialogState extends State<AdvancedSearchDialog> {
   }
 
   Widget _buildBikaCategoryRow() {
+    final selectButton = OutlinedButton.icon(
+      icon: const Icon(Icons.category, size: 18),
+      label: const Text('选择分类'),
+      onPressed: () async {
+        final data = await showCategoryDialog(context, _tempState.categories);
+        if (data != null) {
+          setState(() {
+            _tempState = _tempState.copyWith(categories: data);
+          });
+        }
+      },
+    );
+    final shieldButton = OutlinedButton.icon(
+      icon: const Icon(Icons.block, size: 18),
+      label: const Text('屏蔽分类'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Theme.of(context).colorScheme.error,
+      ),
+      onPressed: () async {
+        final data = await showCategoryDialog(
+          context,
+          _tempState.categoriesBlock,
+        );
+        if (data != null) {
+          setState(() {
+            _tempState = _tempState.copyWith(categoriesBlock: data);
+          });
+        }
+      },
+    );
+
+    if (isWatch(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [selectButton, const SizedBox(height: 6), shieldButton],
+      );
+    }
+
     return Row(
       children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.category, size: 18),
-            label: const Text('选择分类'),
-            onPressed: () async {
-              final data = await showCategoryDialog(
-                context,
-                _tempState.categories,
-              );
-              if (data != null) {
-                setState(() {
-                  _tempState = _tempState.copyWith(categories: data);
-                });
-              }
-            },
-          ),
-        ),
+        Expanded(child: selectButton),
         const SizedBox(width: 8),
-        Expanded(
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.block, size: 18),
-            label: const Text('屏蔽分类'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            onPressed: () async {
-              final data = await showCategoryDialog(
-                context,
-                _tempState.categoriesBlock,
-              );
-              if (data != null) {
-                setState(() {
-                  _tempState = _tempState.copyWith(categoriesBlock: data);
-                });
-              }
-            },
-          ),
-        ),
+        Expanded(child: shieldButton),
       ],
     );
   }

@@ -69,13 +69,13 @@ extension _ComicReadInitPart on _ComicReadPageState {
       comicInfo: widget.comicInfo,
       historyWriter: HistoryWriter(),
       stringSelectCubit: context.read<StringSelectCubit>(),
+      watchMode: isWatch(context),
       getPageIndex: () {
         final slotIndex = context.read<ReaderCubit>().state.pageIndex;
-        final enableDoublePage = context
-            .read<GlobalSettingCubit>()
-            .state
-            .readSetting
-            .doublePageMode;
+        final enableDoublePage = effectiveDoublePageMode(
+          context,
+          context.read<GlobalSettingCubit>().state.readSetting.doublePageMode,
+        );
         return getStoredHistoryPageIndex(
           slotIndex: slotIndex,
           enableDoublePage: enableDoublePage,

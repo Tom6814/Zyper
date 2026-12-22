@@ -10,16 +10,39 @@ import 'package:zephyr/network/http/jm/http_request.dart';
 import 'package:zephyr/src/rust/api/qjs.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/type/pipe.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/direct_dio.dart';
+import 'package:zephyr/util/qjs_runtime_manager.dart';
 
 import '../../../config/jm/config.dart';
 import '../../../src/rust/api/simple.dart';
 import '../../../src/rust/decode/decode.dart';
 import '../../../util/get_path.dart';
+import '../../../util/manage_cache.dart';
 
 final pictureDio = Dio();
 const _kQjsRuntimeCancelled = '__QJS_RUNTIME_CANCELLED__';
 const _kDownloadTaskCancelled = '__DOWNLOAD_TASK_CANCELLED__';
+
+int _cacheWritesSinceTrim = 0;
+Future<void>? _cacheTrimFuture;
+
+void _scheduleCacheTrim() {
+  if (!isWatchWithOutContext()) return;
+  _cacheWritesSinceTrim++;
+  if (_cacheWritesSinceTrim < 25) return;
+  _cacheWritesSinceTrim = 0;
+  _cacheTrimFuture ??= () async {
+    try {
+      await trimCacheToLimit(await getCachePath());
+    } catch (e) {
+      logger.e('后台图片缓存修剪失败: $e');
+    } finally {
+      _cacheTrimFuture = null;
+    }
+  }();
+  unawaited(_cacheTrimFuture);
+}
 
 Future<String> getCachePicture({
   From from = From.bika,
@@ -42,6 +65,12 @@ Future<String> getCachePicture({
   String cachePath = await getCachePath();
   String downloadPath = await getDownloadPath();
 
+  final settings = objectbox.userSettingBox.get(1)!.bikaSetting;
+  final onlineImageQuality =
+      isWatchWithOutContext() && settings.imageQuality == 'original'
+      ? 'medium'
+      : settings.imageQuality;
+
   // 构建文件路径
   String cacheFilePath = buildFilePath(
     cachePath,
@@ -50,6 +79,7 @@ Future<String> getCachePicture({
     cartoonId,
     chapterId,
     sanitizedPath,
+    onlineImageQuality,
   );
 
   String downloadFilePath = buildFilePath(
@@ -94,8 +124,6 @@ Future<String> getCachePicture({
     }
   }
 
-  final settings = objectbox.userSettingBox.get(1)!.bikaSetting;
-
   // 处理 URL
   String finalUrl = from == From.jm
       ? url
@@ -103,7 +131,7 @@ Future<String> getCachePicture({
           url,
           path,
           pictureType,
-          settings.imageQuality,
+          onlineImageQuality,
           settings.proxy,
         );
 
@@ -118,6 +146,7 @@ Future<String> getCachePicture({
       cacheFilePath,
       url,
     );
+    _scheduleCacheTrim();
     // 验证文件已成功保存
     if (await File(cacheFilePath).exists()) {
       return cacheFilePath;
@@ -128,6 +157,7 @@ Future<String> getCachePicture({
 
   // 保存图片
   await saveImage(imageData, cacheFilePath);
+  _scheduleCacheTrim();
 
   // 验证文件已成功保存
   if (await File(cacheFilePath).exists()) {
@@ -402,6 +432,7 @@ Future<Uint8List> downloadImageWithRetry(
           argsJson: {"url": url, "timeoutMs": 30000}.let(jsonEncode),
         );
       } else {
+        await ensureBuiltInQjsRuntime(qjsName);
         return await qjsFetchImageBytes(
           runtimeName: qjsName,
           fnPath: "fetchImageBytes",

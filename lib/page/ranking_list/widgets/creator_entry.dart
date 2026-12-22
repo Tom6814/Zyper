@@ -4,6 +4,7 @@ import 'package:zephyr/page/search/cubit/search_cubit.dart';
 import 'package:zephyr/page/search_result/bloc/search_bloc.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/router/router.gr.dart';
 
 import '../json/knight_leaderboard.dart';
@@ -30,6 +31,7 @@ class _CreatorEntryWidgetState extends State<CreatorEntryWidget>
     super.build(context); // 确保调用super.build
 
     final materialColorScheme = context.theme.colorScheme;
+    final watchMode = isWatch(context);
 
     return Padding(
       padding: const EdgeInsets.only(top: 8.0, left: 8.0, right: 8.0),
@@ -50,7 +52,7 @@ class _CreatorEntryWidgetState extends State<CreatorEntryWidget>
               );
             },
             child: Container(
-              height: 75,
+              height: watchMode ? 62 : 75,
               width: context.screenWidth * (48 / 50),
               decoration: BoxDecoration(
                 color: context.backgroundColor,
@@ -68,13 +70,13 @@ class _CreatorEntryWidgetState extends State<CreatorEntryWidget>
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
-                  const SizedBox(width: 15),
+                  SizedBox(width: watchMode ? 8 : 15),
                   CreatorPictureWidget(
                     fileServer: user.avatar.fileServer,
                     path: user.avatar.path,
                     pictureType: PictureType.creator,
                   ),
-                  const SizedBox(width: 15),
+                  SizedBox(width: watchMode ? 8 : 15),
                   Flexible(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -84,12 +86,11 @@ class _CreatorEntryWidgetState extends State<CreatorEntryWidget>
                           user.name,
                           style: TextStyle(color: materialColorScheme.tertiary),
                         ),
-                        Row(
-                          children: <Widget>[
-                            Text("等级：${user.level.toString()}"),
-                            SizedBox(width: 30),
-                            Text("总上传数：${user.comicsUploaded.toString()}"),
-                          ],
+                        Text(
+                          "等级：${user.level}  上传：${user.comicsUploaded}",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: watchMode ? 10 : null),
                         ),
                       ],
                     ),

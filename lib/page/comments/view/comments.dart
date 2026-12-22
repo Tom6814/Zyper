@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/page/comments/comments.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/widgets/toast.dart';
 
 import '../../../main.dart';
@@ -57,7 +58,10 @@ class _ComicReadPageState extends State<_ComicReadPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: ScrollableTitle(text: comicTitle)),
+      appBar: AppBar(
+        toolbarHeight: isWatch(context) ? 42 : null,
+        title: ScrollableTitle(text: comicTitle),
+      ),
       body: BlocBuilder<CommentsBloc, CommentsState>(
         builder: (context, state) {
           switch (state.status) {
@@ -85,17 +89,24 @@ class _ComicReadPageState extends State<_ComicReadPage> {
           }
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        child: const Icon(Icons.comment),
-        onPressed: () async {
-          var text = await _showInputDialog(context, '发表评论', '输入评论内容');
-          if (text.isEmpty) {
-            return;
-          }
-          _writeComment(comicId, text);
-        },
-      ),
+      floatingActionButton: isWatch(context)
+          ? FloatingActionButton.small(
+              child: const Icon(Icons.comment),
+              onPressed: () => _openCommentDialog(context),
+            )
+          : FloatingActionButton(
+              child: const Icon(Icons.comment),
+              onPressed: () => _openCommentDialog(context),
+            ),
     );
+  }
+
+  Future<void> _openCommentDialog(BuildContext context) async {
+    var text = await _showInputDialog(context, '发表评论', '输入评论内容');
+    if (text.isEmpty) {
+      return;
+    }
+    _writeComment(comicId, text);
   }
 
   Future<void> _writeComment(String comicId, String text) async {
@@ -134,12 +145,12 @@ class _ComicReadPageState extends State<_ComicReadPage> {
             borderRadius: BorderRadius.circular(16.0), // 圆角
           ),
           child: Container(
-            padding: EdgeInsets.all(16.0),
+            padding: EdgeInsets.all(isWatch(context) ? 10.0 : 16.0),
             child: Column(
               mainAxisSize: MainAxisSize.min, // 使对话框根据内容调整大小
               children: [
                 Text(title),
-                SizedBox(height: 16),
+                SizedBox(height: isWatch(context) ? 10 : 16),
                 Container(
                   decoration: BoxDecoration(
                     // color: Colors.grey[200], // 背景色
@@ -158,7 +169,7 @@ class _ComicReadPageState extends State<_ComicReadPage> {
                     ),
                   ),
                 ),
-                SizedBox(height: 16),
+                SizedBox(height: isWatch(context) ? 10 : 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [

@@ -20,8 +20,40 @@ import 'package:zephyr/util/foreground_task/data/download_task_json.dart';
 import 'package:zephyr/util/get_path.dart';
 import 'package:zephyr/util/jm_url_set.dart';
 import 'package:zephyr/util/json/json_dispose.dart';
+import 'package:zephyr/util/watch_mode_store.dart';
 
 const _kTaskCancelledMessage = '__DOWNLOAD_TASK_CANCELLED__';
+const int _metadataMaxAttempts = 8;
+
+Future<T> _retryMetadata<T>(
+  Future<T> Function() task,
+  Future<void> Function() ensureTaskRunning,
+) async {
+  Object? lastError;
+  StackTrace? lastStackTrace;
+
+  for (var attempt = 0; attempt < _metadataMaxAttempts; attempt++) {
+    await ensureTaskRunning();
+    try {
+      return await task();
+    } catch (e, s) {
+      if (e.toString().contains(_kTaskCancelledMessage) ||
+          e.toString().contains('404')) {
+        rethrow;
+      }
+      lastError = e;
+      lastStackTrace = s;
+      logger.e('下载元数据请求失败（第 ${attempt + 1} 次）', error: e, stackTrace: s);
+      await ensureTaskRunning();
+      await Future.delayed(Duration(seconds: (attempt + 1).clamp(1, 5)));
+    }
+  }
+
+  Error.throwWithStackTrace(
+    lastError ?? Exception('下载元数据请求失败'),
+    lastStackTrace ?? StackTrace.current,
+  );
+}
 
 Future<void> jmDownloadTask(
   DownloadProgressReporter reporter,
@@ -79,10 +111,7 @@ Future<void> jmDownloadTask(
     objectbox.downloadTaskBox.put(downloadTask);
     reporter.updateMessage("获取漫画信息中...");
 
-    await Future.wait([
-      setFastestUrlIndex(qjsRuntimeName: runtimeName),
-      setFastestImagesUrlIndex(qjsRuntimeName: runtimeName),
-    ]);
+    await ensureJmFastestUrlsOnce(qjsRuntimeName: runtimeName);
 
     final comicInfo = await getJmComicInfo(
       task.comicId,
@@ -145,7 +174,10 @@ Future<void> jmDownloadTask(
       reporter.updateMessage(message);
     }
 
-    progressTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+    final watchMode = await loadSavedWatchMode();
+    progressTimer = Timer.periodic(Duration(seconds: watchMode ? 3 : 1), (
+      timer,
+    ) {
       if (isRunning) {
         updateTaskStatus(reporter.message);
       }
@@ -182,31 +214,21 @@ Future<base_info.JmComicInfoJson> getJmComicInfo(
   required String qjsRuntimeName,
   required Future<void> Function() ensureTaskRunning,
 }) async {
-  while (true) {
-    await ensureTaskRunning();
-    try {
-      final result = await getComicInfo(
-        comicId,
-        qjsRuntimeName: qjsRuntimeName,
-      );
+  return _retryMetadata(() async {
+    final result = await getComicInfo(comicId, qjsRuntimeName: qjsRuntimeName);
 
-      return result
-          .let(replaceNestedNull)
-          .let(base_info.JmComicInfoJson.fromJson)
-          .let((d) {
-            var series = d.series.toList();
-            series.removeWhere((s) => s.sort == '0');
-            final newSeries = series
-                .map((s) => s.copyWith(name: '第${s.sort}话 ${s.name}'))
-                .toList();
-            return d.copyWith(series: newSeries);
-          });
-    } catch (e, s) {
-      await ensureTaskRunning();
-      logger.e(e, stackTrace: s);
-      await _waitRetry();
-    }
-  }
+    return result
+        .let(replaceNestedNull)
+        .let(base_info.JmComicInfoJson.fromJson)
+        .let((d) {
+          var series = d.series.toList();
+          series.removeWhere((s) => s.sort == '0');
+          final newSeries = series
+              .map((s) => s.copyWith(name: '第${s.sort}话 ${s.name}'))
+              .toList();
+          return d.copyWith(series: newSeries);
+        });
+  }, ensureTaskRunning);
 }
 
 Future<List<Info>> fetchJMMedia(
@@ -218,32 +240,19 @@ Future<List<Info>> fetchJMMedia(
   List<Info> docsList = [];
   if (slowDownload) {
     for (var epId in epIds) {
-      while (true) {
-        await ensureTaskRunning();
-        try {
-          final info = await getEpInfo(epId, qjsRuntimeName: qjsRuntimeName);
-          docsList.add(info2Info(info));
-          break;
-        } catch (e, s) {
-          await ensureTaskRunning();
-          logger.e(e, stackTrace: s);
-          await _waitRetry();
-        }
-      }
+      final info = await _retryMetadata(
+        () => getEpInfo(epId, qjsRuntimeName: qjsRuntimeName),
+        ensureTaskRunning,
+      );
+      docsList.add(info2Info(info));
     }
   } else {
     final List<Future<Info>> fetchTasks = epIds.map((epId) async {
-      while (true) {
-        await ensureTaskRunning();
-        try {
-          final info = await getEpInfo(epId, qjsRuntimeName: qjsRuntimeName);
-          return info2Info(info);
-        } catch (e, s) {
-          await ensureTaskRunning();
-          logger.e(e, stackTrace: s);
-          await _waitRetry();
-        }
-      }
+      final info = await _retryMetadata(
+        () => getEpInfo(epId, qjsRuntimeName: qjsRuntimeName),
+        ensureTaskRunning,
+      );
+      return info2Info(info);
     }).toList();
     docsList = await Future.wait(fetchTasks);
   }
@@ -368,7 +377,8 @@ Future<DownloadInfoJson> downloadComic(
     }
   }
 
-  final pool = Pool(5);
+  final watchMode = await loadSavedWatchMode();
+  final pool = Pool(watchMode ? 2 : 5);
   int progress = 0;
   int lastReportedPercent = 0;
 
@@ -376,14 +386,17 @@ Future<DownloadInfoJson> downloadComic(
     return pool.withResource(() async {
       await ensureTaskRunning();
       try {
-        await downloadPicture(
-          from: From.jm,
-          url: doc.media.fileServer,
-          path: doc.media.path,
-          cartoonId: downloadInfoJson.id.toString(),
-          pictureType: PictureType.comic,
-          chapterId: doc.docId,
-          qjsName: qjsRuntimeName,
+        await _retryMetadata(
+          () => downloadPicture(
+            from: From.jm,
+            url: doc.media.fileServer,
+            path: doc.media.path,
+            cartoonId: downloadInfoJson.id.toString(),
+            pictureType: PictureType.comic,
+            chapterId: doc.docId,
+            qjsName: qjsRuntimeName,
+          ),
+          ensureTaskRunning,
         );
 
         progress++;
@@ -394,6 +407,10 @@ Future<DownloadInfoJson> downloadComic(
         }
       } catch (e, s) {
         logger.e(e, stackTrace: s);
+
+        if (!e.toString().contains('404')) {
+          rethrow;
+        }
 
         if (e.toString().contains('404')) {
           final chapterIdForUpdate = doc.docId;
@@ -428,10 +445,6 @@ Future<DownloadInfoJson> downloadComic(
   updateProgress(100, "漫画下载进度: 100%");
 
   return downloadInfoJson;
-}
-
-Future<void> _waitRetry() async {
-  await Future.delayed(const Duration(seconds: 1));
 }
 
 Future<void> saveToDB(

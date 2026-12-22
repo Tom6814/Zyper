@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/page/comic_read/comic_read.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/router/router.gr.dart';
 import 'package:zephyr/widgets/picture_bloc/bloc/picture_bloc.dart';
 import 'package:zephyr/widgets/picture_bloc/models/picture_info.dart';
@@ -88,7 +89,7 @@ class _ReadImageWidgetState extends State<ReadImageWidget> {
                         child: Text(
                           "${state.result.toString()}\n加载失败，点击重试",
                           style: TextStyle(
-                            fontSize: 20,
+                            fontSize: isWatch(context) ? 12 : 20,
                             color: foregroundColor,
                           ),
                           textAlign: TextAlign.center,
@@ -115,7 +116,7 @@ class _ReadImageWidgetState extends State<ReadImageWidget> {
         style: TextStyle(
           fontFamily: 'Pacifico-Regular',
           color: foregroundColor,
-          fontSize: 150,
+          fontSize: isWatch(context) ? 52 : 150,
         ),
       ),
     ),

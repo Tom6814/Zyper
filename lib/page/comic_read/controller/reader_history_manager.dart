@@ -26,6 +26,7 @@ class ReaderHistoryManager {
   final int Function() getPageIndex;
   final NormalComicEpInfo Function() getEpInfo;
   final StringSelectCubit stringSelectCubit;
+  final bool watchMode;
 
   // 内部状态
   BikaComicHistory? _bikaHistory;
@@ -34,6 +35,8 @@ class ReaderHistoryManager {
   DateTime? _lastUpdateTime;
   bool _isInserting = false;
   bool _isLoading = true; // 对应原本的 _loading，但这其实是数据是否准备好的标志
+  int? _lastWrittenPageIndex;
+  String? _lastWrittenEpId;
 
   ReaderHistoryManager({
     required this.comicId,
@@ -44,6 +47,7 @@ class ReaderHistoryManager {
     required this.getPageIndex,
     required this.getEpInfo,
     required this.stringSelectCubit,
+    this.watchMode = false,
   });
 
   /// 初始化：查询或创建历史记录对象
@@ -78,7 +82,9 @@ class ReaderHistoryManager {
 
   void _startTimer() {
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+    _timer = Timer.periodic(Duration(milliseconds: watchMode ? 3000 : 500), (
+      _,
+    ) {
       _writeToDatabase();
     });
   }
@@ -90,6 +96,8 @@ class ReaderHistoryManager {
 
   void stop() {
     _timer?.cancel();
+    // 退出前补写最后一次进度；消息会先于 Shutdown 进入同一个 isolate 队列。
+    unawaited(_writeToDatabase());
     historyWriter.stop();
   }
 
@@ -113,7 +121,17 @@ class ReaderHistoryManager {
 
     final pageIndex = getPageIndex();
     final epInfo = getEpInfo();
-    final currentTime = DateTime.now().toLocal().toString().substring(0, 19);
+    final now = DateTime.now();
+    final unchanged =
+        pageIndex == _lastWrittenPageIndex && epInfo.epId == _lastWrittenEpId;
+    final refreshInterval = watchMode ? 30000 : 5000;
+    final shouldWrite =
+        !unchanged ||
+        _lastUpdateTime == null ||
+        now.difference(_lastUpdateTime!).inMilliseconds >= refreshInterval;
+    if (!shouldWrite) return;
+
+    final currentTime = now.toLocal().toString().substring(0, 19);
 
     // 更新左下角文字 (StringSelectCubit)
     if (!stringSelectCubit.isClosed) {
@@ -159,6 +177,8 @@ class ReaderHistoryManager {
     } finally {
       _isInserting = false;
       _lastUpdateTime = DateTime.now();
+      _lastWrittenPageIndex = pageIndex;
+      _lastWrittenEpId = epInfo.epId;
     }
   }
 }

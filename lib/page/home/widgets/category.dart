@@ -13,6 +13,7 @@ import 'package:zephyr/page/search_result/bloc/search_bloc.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/type/pipe.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/router/router.gr.dart';
 import 'package:zephyr/util/sundry.dart';
 import 'package:zephyr/widgets/picture_bloc/bloc/picture_bloc.dart';
@@ -26,15 +27,16 @@ class CategoriesGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const double gridSpacing = 12.0;
+    final watchMode = isWatch(context);
+    final double gridSpacing = watchMode ? 8.0 : 12.0;
 
     return GridView.builder(
-      padding: const EdgeInsets.all(gridSpacing),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 150,
+      padding: EdgeInsets.all(gridSpacing),
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: watchMode ? 118 : 150,
         mainAxisSpacing: gridSpacing,
         crossAxisSpacing: gridSpacing,
-        childAspectRatio: 0.8,
+        childAspectRatio: watchMode ? 0.78 : 0.8,
       ),
       physics: const NeverScrollableScrollPhysics(),
       shrinkWrap: true,
@@ -91,7 +93,12 @@ class CategoryLineWidget extends StatelessWidget {
                     SizedBox(height: 5),
                     Text(
                       category.title.let(t2s),
-                      style: TextStyle(color: context.textColor, fontSize: 14),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: context.textColor,
+                        fontSize: isWatch(context) ? 11 : 14,
+                      ),
                     ),
                   ],
                 ),
@@ -157,7 +164,12 @@ class CategoryLineWidget extends StatelessWidget {
           SizedBox(height: 5),
           Text(
             category.title,
-            style: TextStyle(color: context.textColor, fontSize: 14),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: context.textColor,
+              fontSize: isWatch(context) ? 11 : 14,
+            ),
           ),
         ],
       ),
@@ -167,11 +179,18 @@ class CategoryLineWidget extends StatelessWidget {
   Widget _buildImage(BuildContext context, String imagePath) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(10.0),
-      child: Image.file(
-        File(imagePath),
-        fit: BoxFit.cover,
-        width: double.infinity,
-        height: double.infinity,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final ratio = MediaQuery.devicePixelRatioOf(context);
+          return Image.file(
+            File(imagePath),
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: double.infinity,
+            cacheWidth: (constraints.maxWidth * ratio).round(),
+            cacheHeight: (constraints.maxHeight * ratio).round(),
+          );
+        },
       ),
     );
   }

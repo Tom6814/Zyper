@@ -13,6 +13,7 @@ import 'package:zephyr/page/comic_read/widgets/image/read_image_widget.dart';
 import 'package:zephyr/page/comic_read/widgets/layout/read_layout.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/widgets/picture_bloc/models/picture_info.dart';
 
 class RowModeWidget extends StatefulWidget {
@@ -64,7 +65,10 @@ class _RowModeWidgetState extends State<RowModeWidget> {
     final globalSettingState = context.watch<GlobalSettingCubit>().state;
     final readMode = globalSettingState.readMode;
     final readSetting = globalSettingState.readSetting;
-    final isDoublePage = readSetting.doublePageMode;
+    final isDoublePage = effectiveDoublePageMode(
+      context,
+      readSetting.doublePageMode,
+    );
     final slotCount = getReadModeSlotCount(
       imageCount: widget.docs.length,
       enableDoublePage: isDoublePage,
@@ -85,6 +89,15 @@ class _RowModeWidgetState extends State<RowModeWidget> {
         void jumpToPrev() {
           isJumping = true;
           logger.d("👋 检测到在第一页尝试获取【上一话】 (Overscroll Start)");
+          if (isWatch(context)) {
+            if (context.mounted) {
+              jumpChapter.jumpToChapter(context, true);
+            }
+            Timer(const Duration(milliseconds: 800), () {
+              isJumping = false;
+            });
+            return;
+          }
           buttonDialog(context, '跳转', '是否要跳转到上一章？').then((value) {
             if (value && context.mounted) {
               jumpChapter.jumpToChapter(context, true);
@@ -96,6 +109,15 @@ class _RowModeWidgetState extends State<RowModeWidget> {
         void jumpToNext() {
           isJumping = true;
           logger.d("🛑 检测到在最后一页尝试获取【下一话】 (Overscroll End)");
+          if (isWatch(context)) {
+            if (context.mounted) {
+              jumpChapter.jumpToChapter(context, false);
+            }
+            Timer(const Duration(milliseconds: 800), () {
+              isJumping = false;
+            });
+            return;
+          }
           buttonDialog(context, '跳转', '是否要跳转到下一章？').then((value) {
             if (value && context.mounted) {
               jumpChapter.jumpToChapter(context, false);

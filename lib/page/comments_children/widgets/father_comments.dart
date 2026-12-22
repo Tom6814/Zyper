@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/router/router.gr.dart';
 
 import '../../../cubit/bool_select.dart';
@@ -140,6 +141,13 @@ class FatherCommentsWidget extends StatelessWidget {
     DateTime newDateTime = originalTime.add(timeZoneOffset);
 
     // 按照指定格式输出
+    if (isWatchWithOutContext()) {
+      return '${newDateTime.month.toString().padLeft(2, '0')}-'
+          '${newDateTime.day.toString().padLeft(2, '0')} '
+          '${newDateTime.hour.toString().padLeft(2, '0')}:'
+          '${newDateTime.minute.toString().padLeft(2, '0')}';
+    }
+
     String formattedTime =
         '${newDateTime.year}年${newDateTime.month}月${newDateTime.day}日 '
         '${newDateTime.hour.toString().padLeft(2, '0')}:'

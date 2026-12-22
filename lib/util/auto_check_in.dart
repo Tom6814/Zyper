@@ -10,6 +10,7 @@ import 'package:zephyr/network/http/bika/http_request.dart';
 import 'package:zephyr/network/http/jm/http_request.dart' as jm;
 import 'package:zephyr/page/more/json/jm/jm_user_info_json.dart';
 import 'package:zephyr/type/enum.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/type/pipe.dart';
 import 'package:zephyr/widgets/toast.dart';
 
@@ -21,23 +22,20 @@ Future<void> bikaSignIn(BuildContext context) async {
 
   final bikaCubit = context.read<BikaSettingCubit>();
 
-  while (true) {
+  for (var attempt = 0; attempt < 3; attempt++) {
     try {
       var result = await signIn();
       if (result == '签到成功') {
         showSuccessToast("哔咔自动签到成功！");
 
         bikaCubit.updateSignIn(true);
-
-        break;
       } else {
         logger.d('哔咔自动签到成功！');
-        break;
       }
+      return;
     } catch (e, s) {
       logger.e(e, stackTrace: s);
-      await Future.delayed(Duration(seconds: 1));
-      continue;
+      await Future.delayed(Duration(seconds: 2 * (attempt + 1)));
     }
   }
 }
@@ -53,21 +51,24 @@ Future<void> jmLogin(BuildContext context) async {
   jmCubit.updateUserInfo('');
   jmCubit.updateLoginStatus(LoginStatus.loggingIn);
 
-  while (true) {
+  final maxAttempts = isWatchWithOutContext() ? 1 : 4;
+  for (var attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       final result = await jm.login(jmState.account, jmState.password);
       jmCubit.updateUserInfo(result.let(jsonEncode));
       jmCubit.updateLoginStatus(LoginStatus.login);
 
       if (!context.mounted) return;
-      await _jmSignIn(context); // 登录成功后自动签到
-      break;
+      if (!isWatchWithOutContext()) {
+        await _jmSignIn(context); // 登录成功后自动签到
+      }
+      return;
     } catch (e, s) {
       logger.e(e, stackTrace: s);
-      await Future.delayed(Duration(seconds: 1));
-      continue;
+      await Future.delayed(Duration(seconds: 2 * (attempt + 1)));
     }
   }
+  jmCubit.updateLoginStatus(LoginStatus.logout);
 }
 
 Future<void> _jmSignIn(BuildContext context) async {

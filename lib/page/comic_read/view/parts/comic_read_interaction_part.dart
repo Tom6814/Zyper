@@ -68,7 +68,10 @@ extension _ComicReadInteractionPart on _ComicReadPageState {
             onInteractionEnd: (_) => _updateMultiTouchScrollLock(),
             child: isColumnReadMode(globalSettingState.readMode)
                 ? _columnModeWidget(
-                    enableDoublePage: readSetting.doublePageMode,
+                    enableDoublePage: effectiveDoublePageMode(
+                      context,
+                      readSetting.doublePageMode,
+                    ),
                   )
                 : _rowModeWidget(),
           ),

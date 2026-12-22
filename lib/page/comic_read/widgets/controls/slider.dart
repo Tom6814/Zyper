@@ -10,6 +10,7 @@ import 'package:zephyr/page/comic_read/cubit/image_size_cubit.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
 import 'package:zephyr/page/comic_read/widgets/layout/read_layout.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 
 import 'package:zephyr/main.dart';
 
@@ -59,7 +60,10 @@ class _SliderWidgetState extends State<SliderWidget> {
 
     final sliderDisplayPage = getDisplayPageNumber(
       slotIndex: safeSliderValue.round(),
-      enableDoublePage: readSetting.doublePageMode,
+      enableDoublePage: effectiveDoublePageMode(
+        context,
+        readSetting.doublePageMode,
+      ),
     );
 
     if (safeSliderValue != sliderValue) {
@@ -75,8 +79,10 @@ class _SliderWidgetState extends State<SliderWidget> {
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
           child: Container(
-            height: 52,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            height: isWatch(context) ? 42 : 52,
+            padding: EdgeInsets.symmetric(
+              horizontal: isWatch(context) ? 6 : 10,
+            ),
             decoration: BoxDecoration(
               color: context.theme.colorScheme.surfaceContainerHigh.withValues(
                 alpha: 0.9,
@@ -90,9 +96,13 @@ class _SliderWidgetState extends State<SliderWidget> {
             ),
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
-                trackHeight: 6,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                trackHeight: isWatch(context) ? 4 : 6,
+                thumbShape: RoundSliderThumbShape(
+                  enabledThumbRadius: isWatch(context) ? 7 : 8,
+                ),
+                overlayShape: RoundSliderOverlayShape(
+                  overlayRadius: isWatch(context) ? 12 : 14,
+                ),
                 activeTrackColor: context.theme.colorScheme.primary,
                 inactiveTrackColor: context.theme.colorScheme.primary
                     .withValues(alpha: 0.22),
@@ -127,7 +137,10 @@ class _SliderWidgetState extends State<SliderWidget> {
 
                   final displayPage = getDisplayPageNumber(
                     slotIndex: newValue.round(),
-                    enableDoublePage: readSetting.doublePageMode,
+                    enableDoublePage: effectiveDoublePageMode(
+                      context,
+                      readSetting.doublePageMode,
+                    ),
                   );
                   _showOverlayToast(displayPage.toString());
 
@@ -199,8 +212,8 @@ class _SliderWidgetState extends State<SliderWidget> {
                   filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
                   child: Container(
                     padding: EdgeInsets.symmetric(
-                      horizontal: 48.0,
-                      vertical: 24.0,
+                      horizontal: isWatch(context) ? 24.0 : 48.0,
+                      vertical: isWatch(context) ? 12.0 : 24.0,
                     ),
                     decoration: BoxDecoration(
                       color: context.theme.colorScheme.surfaceBright.withValues(
@@ -212,7 +225,7 @@ class _SliderWidgetState extends State<SliderWidget> {
                       text: TextSpan(
                         text: message,
                         style: TextStyle(
-                          fontSize: 60,
+                          fontSize: isWatch(context) ? 34 : 60,
                           color: context.textColor.withValues(alpha: 0.8),
                         ),
                       ),

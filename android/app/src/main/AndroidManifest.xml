@@ -30,6 +30,15 @@
     <!-- 振动权限 -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <supports-screens
+        android:smallScreens="true"
+        android:normalScreens="true"
+        android:largeScreens="true"
+        android:xlargeScreens="true"
+        android:resizeable="true"
+        android:anyDensity="true" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
     <application
         android:label="Breeze"
         android:name="${applicationName}"

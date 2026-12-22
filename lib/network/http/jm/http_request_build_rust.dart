@@ -10,7 +10,9 @@ import 'package:zephyr/src/rust/api/qjs.dart' as rust_qjs;
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/type/pipe.dart';
 import 'package:zephyr/util/direct_dio.dart';
+import 'package:zephyr/util/jm_url_set.dart';
 import 'package:zephyr/util/event/event.dart';
+import 'package:zephyr/util/qjs_runtime_manager.dart';
 
 const _kQjsRuntimeCancelled = '__QJS_RUNTIME_CANCELLED__';
 const _kDownloadTaskCancelled = '__DOWNLOAD_TASK_CANCELLED__';
@@ -26,6 +28,10 @@ Future<dynamic> request(
   String qjsName = "jmComic",
 }) async {
   try {
+    if (qjsName == 'jmComic') {
+      await ensureJmFastestUrlsOnce();
+    }
+
     final args = {
       'path': path,
       'method': method,
@@ -47,6 +53,7 @@ Future<dynamic> request(
         argsJson: args,
       );
     } else {
+      await ensureBuiltInQjsRuntime(qjsName);
       raw = await rust_qjs.qjsCall(
         runtimeName: qjsName,
         fnPath: "jmRequest",

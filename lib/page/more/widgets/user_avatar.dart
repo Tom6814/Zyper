@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/router/router.gr.dart';
 import 'package:zephyr/widgets/picture_bloc/bloc/picture_bloc.dart';
 import 'package:zephyr/widgets/picture_bloc/models/picture_info.dart';
@@ -14,9 +15,11 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final size = isWatch(context) ? 52.0 : 75.0;
+    final decodeSize = (size * MediaQuery.devicePixelRatioOf(context)).round();
     return SizedBox(
-      height: 75,
-      width: 75,
+      height: size,
+      width: size,
       child: BlocProvider(
         create: (context) => PictureBloc()..add(GetPicture(pictureInfo)),
         child: BlocBuilder<PictureBloc, PictureLoadState>(
@@ -35,8 +38,8 @@ class UserAvatar extends StatelessWidget {
                     );
                   },
                   child: SizedBox(
-                    height: 75,
-                    width: 75,
+                    height: size,
+                    width: size,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(50.0),
                       child: pictureInfo.url.contains("nopic-Male.gif")
@@ -47,6 +50,8 @@ class UserAvatar extends StatelessWidget {
                           : Image.file(
                               File(state.imagePath!),
                               fit: BoxFit.cover,
+                              cacheWidth: decodeSize,
+                              cacheHeight: decodeSize,
                             ),
                     ),
                   ),

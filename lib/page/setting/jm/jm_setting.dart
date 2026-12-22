@@ -23,7 +23,7 @@ class _JMSettingPageState extends State<JMSettingPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('禁漫设置')),
       body: ListView(
-        padding: kSettingPagePadding,
+        padding: settingPagePadding(context),
         children: [
           SettingSectionCard(
             title: '账号管理',

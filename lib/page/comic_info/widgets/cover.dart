@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/widgets/picture_bloc/models/picture_info.dart';
 
 import '../../../util/router/router.gr.dart';
@@ -17,8 +18,8 @@ class Cover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const double height = 180;
-    const double width = height / 4 * 3;
+    final double height = isWatch(context) ? 96 : 180;
+    final double width = height / 4 * 3;
 
     return SizedBox(
       height: height,
@@ -50,6 +51,12 @@ class Cover extends StatelessWidget {
                       fit: BoxFit.cover,
                       width: width,
                       height: height,
+                      cacheWidth:
+                          (width * MediaQuery.devicePixelRatioOf(context))
+                              .round(),
+                      cacheHeight:
+                          (height * MediaQuery.devicePixelRatioOf(context))
+                              .round(),
                     ),
                   ),
                 );

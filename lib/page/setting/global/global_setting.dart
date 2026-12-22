@@ -73,7 +73,7 @@ class _GlobalSettingPageState extends State<GlobalSettingPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('全局设置')),
       body: ListView(
-        padding: kSettingPagePadding,
+        padding: settingPagePadding(context),
         children: [
           SettingSectionCard(
             title: '外观与显示',

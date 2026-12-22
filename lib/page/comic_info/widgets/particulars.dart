@@ -9,6 +9,7 @@ import 'package:zephyr/page/comic_info/json/normal/normal_comic_all_info.dart'
     show ComicInfo;
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/widgets/toast.dart';
 
 import '../../../widgets/picture_bloc/models/picture_info.dart';
@@ -49,6 +50,8 @@ class ComicParticularsWidget extends StatelessWidget {
       );
     }
 
+    final watchMode = isWatch(context);
+
     return SizedBox(
       width: context.screenWidth * (48 / 50),
       child: Row(
@@ -62,18 +65,29 @@ class ComicParticularsWidget extends StatelessWidget {
               children: <Widget>[
                 SelectableText(
                   comicInfo.title,
-                  style: TextStyle(color: context.textColor, fontSize: 18),
+                  maxLines: watchMode ? 3 : null,
+                  style: TextStyle(
+                    color: context.textColor,
+                    fontSize: watchMode ? 14 : 18,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  "更新时间：${DateFormat('yyyy-MM-dd HH:mm').format(comicInfo.updatedAt.toLocal())}",
+                  "更新时间：${DateFormat(watchMode ? 'yyyy-MM-dd' : 'yyyy-MM-dd HH:mm').format(comicInfo.updatedAt.toLocal())}",
+                  style: TextStyle(fontSize: watchMode ? 10 : null),
                 ),
                 const SizedBox(height: 2),
                 if (comicInfo.pagesCount != 0) ...[
-                  Text("页数：${comicInfo.pagesCount}"),
+                  Text(
+                    "页数：${comicInfo.pagesCount}",
+                    style: TextStyle(fontSize: watchMode ? 10 : null),
+                  ),
                   const SizedBox(height: 2),
                 ],
-                Text("章节数：${comicInfo.epsCount}"),
+                Text(
+                  "章节数：${comicInfo.epsCount}",
+                  style: TextStyle(fontSize: watchMode ? 10 : null),
+                ),
                 if (from == From.jm) ...[
                   GestureDetector(
                     onLongPress: () async {
@@ -81,13 +95,19 @@ class ComicParticularsWidget extends StatelessWidget {
                       await Clipboard.setData(ClipboardData(text: copyText));
                       showSuccessToast("已复制：$copyText");
                     },
-                    child: Text("禁漫车：jm${comicInfo.id}"),
+                    child: Text(
+                      "禁漫车：jm${comicInfo.id}",
+                      style: TextStyle(fontSize: watchMode ? 10 : null),
+                    ),
                   ),
                   const SizedBox(height: 2),
                 ],
                 Text(
                   stringSelectDate,
-                  style: TextStyle(color: context.theme.colorScheme.primary),
+                  style: TextStyle(
+                    color: context.theme.colorScheme.primary,
+                    fontSize: watchMode ? 10 : null,
+                  ),
                 ),
               ],
             ),

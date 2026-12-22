@@ -51,8 +51,22 @@ android {
     }
 
     buildTypes {
+        val releaseStoreFile = keystoreProperties.getProperty("storeFile")
+        val hasReleaseSigning = keystorePropertiesFile.exists() &&
+            !releaseStoreFile.isNullOrBlank() &&
+            project.file(releaseStoreFile).exists() &&
+            !keystoreProperties.getProperty("keyAlias").isNullOrBlank() &&
+            !keystoreProperties.getProperty("keyPassword").isNullOrBlank() &&
+            !keystoreProperties.getProperty("storePassword").isNullOrBlank()
+
         release {
-            signingConfig = signingConfigs["release"]
+            // 仓库内未解锁 git-crypt 时 key.properties 是密文；此时回退到 debug 签名，
+            // 保证本地/CI 仍能产出可安装的 release APK。
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs["release"]
+            } else {
+                signingConfigs["debug"]
+            }
         }
     }
 }

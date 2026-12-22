@@ -15,6 +15,7 @@ import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/util/auto_check_in.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
 import 'package:zephyr/util/download/download_queue_manager.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/download_plugin.dart';
 import 'package:zephyr/util/foreground_task/init.dart';
 import 'package:zephyr/util/jm_url_set.dart';
@@ -24,6 +25,7 @@ import 'package:zephyr/util/notice.dart';
 import 'package:zephyr/util/router/router.gr.dart';
 import 'package:zephyr/util/update/check_update.dart';
 import 'package:zephyr/widgets/toast.dart';
+import 'package:zephyr/widgets/watch_navigation_shell.dart';
 
 import '../config/global/global.dart';
 import '../main.dart';
@@ -67,10 +69,22 @@ class _NavigationBarState extends State<NavigationBar> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      checkUpdate(context);
-      bikaSignIn(context);
-      jmLogin(context);
-      _autoSync();
+      final watchMode = isWatch(context);
+      if (!watchMode) {
+        checkUpdate(context);
+        bikaSignIn(context);
+        _autoSync();
+        downloadPlugin();
+      }
+      if (watchMode) {
+        // 手表冷启动先让首屏可交互，账号恢复延后到后台执行。
+        Future.delayed(const Duration(seconds: 3), () {
+          if (!mounted) return;
+          jmLogin(context);
+        });
+      } else {
+        jmLogin(context);
+      }
       manageCacheSize(context);
       resetDownloadTasks();
       if (Platform.isAndroid) {
@@ -80,15 +94,15 @@ class _NavigationBarState extends State<NavigationBar> {
       } else {
         DownloadQueueManager.instance.watchTasks();
       }
-      downloadPlugin();
       setLogHttpForward(url: "http://127.0.0.1:7879/log");
     });
-    _controller = PersistentTabController(
-      initialIndex: objectbox.userSettingBox
-          .get(1)!
-          .globalSetting
-          .welcomePageNum,
-    );
+    final initialIndex = objectbox.userSettingBox
+        .get(1)!
+        .globalSetting
+        .welcomePageNum
+        .clamp(0, _pageList.length - 1);
+    _controller = PersistentTabController(initialIndex: initialIndex);
+    _selectedIndex = initialIndex;
     scrollControllers.forEach((key, value) {
       _scrollControllers.add(value);
     });
@@ -98,13 +112,16 @@ class _NavigationBarState extends State<NavigationBar> {
     hideOnScrollSettings = HideOnScrollSettings(); // 先去掉这个东西
     initForegroundTask();
 
-    initializeNotificationsOnce();
+    if (!Platform.isAndroid) {
+      initializeNotificationsOnce();
+    }
 
-    // 每隔 5 分钟执行一次
-    const duration = Duration(minutes: 5);
-    Timer.periodic(duration, (Timer timer) async {
-      await _autoSync();
-    });
+    if (!isWatchWithOutContext()) {
+      const duration = Duration(minutes: 5);
+      Timer.periodic(duration, (Timer timer) async {
+        await _autoSync();
+      });
+    }
 
     // 用来手动触发同步
     eventBus.on<NoticeSync>().listen((event) {
@@ -119,14 +136,16 @@ class _NavigationBarState extends State<NavigationBar> {
       _showToast(event);
     });
 
-    Future.delayed(const Duration(seconds: 1), () async {
-      try {
-        await Future.wait([setFastestUrlIndex(), setFastestImagesUrlIndex()]);
-        showSuccessToast("禁漫已自动选择最快线路");
-      } catch (e) {
-        logger.e(e);
-      }
-    });
+    if (!isWatchWithOutContext()) {
+      Future.delayed(const Duration(seconds: 1), () async {
+        try {
+          await Future.wait([setFastestUrlIndex(), setFastestImagesUrlIndex()]);
+          showSuccessToast("禁漫已自动选择最快线路");
+        } catch (e) {
+          logger.e(e);
+        }
+      });
+    }
   }
 
   @override
@@ -143,6 +162,9 @@ class _NavigationBarState extends State<NavigationBar> {
       updateInterval: Duration(seconds: 1),
       child: Builder(
         builder: (context) {
+          if (isWatch(context)) {
+            return _buildWatchLayout();
+          }
           if (isTablet(context) ||
               Platform.isWindows ||
               Platform.isLinux ||
@@ -153,6 +175,14 @@ class _NavigationBarState extends State<NavigationBar> {
           }
         },
       ),
+    );
+  }
+
+  Widget _buildWatchLayout() {
+    return WatchNavigationShell(
+      selectedIndex: _selectedIndex,
+      onDestinationSelected: (index) => setState(() => _selectedIndex = index),
+      children: _pageList,
     );
   }
 

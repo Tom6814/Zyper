@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 
 import '../../../cubit/bool_select.dart';
 import '../../../cubit/int_select.dart';
@@ -112,22 +113,33 @@ class _CommentsWidgetState extends State<CommentsWidget>
                               ),
                               commentId: commentInfo.id,
                             ),
-                            SizedBox(width: 10),
+                            SizedBox(width: isWatch(context) ? 6 : 10),
                             Flexible(
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(commentInfo.user.name),
+                                  Text(
+                                    commentInfo.user.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: isWatch(context) ? 12 : null,
+                                    ),
+                                  ),
                                   Text(
                                     "level:${commentInfo.user.level} (${commentInfo.user.title})",
                                     style: TextStyle(
                                       color: theme.colorScheme.tertiary,
+                                      fontSize: isWatch(context) ? 10 : null,
                                     ),
                                   ),
                                   Text(
                                     commentInfo.content,
-                                    style: TextStyle(color: context.textColor),
+                                    style: TextStyle(
+                                      color: context.textColor,
+                                      fontSize: isWatch(context) ? 12 : null,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -207,6 +219,13 @@ class _CommentsWidgetState extends State<CommentsWidget>
     DateTime newDateTime = originalTime.add(timeZoneOffset);
 
     // 按照指定格式输出
+    if (isWatch(context)) {
+      return '${newDateTime.month.toString().padLeft(2, '0')}-'
+          '${newDateTime.day.toString().padLeft(2, '0')} '
+          '${newDateTime.hour.toString().padLeft(2, '0')}:'
+          '${newDateTime.minute.toString().padLeft(2, '0')}';
+    }
+
     String formattedTime =
         '${newDateTime.year}年${newDateTime.month}月${newDateTime.day}日 '
         '${newDateTime.hour.toString().padLeft(2, '0')}:'
@@ -306,9 +325,13 @@ class _ImagerWidgetState extends State<ImagerWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final avatarSize = isWatch(context) ? 42.0 : 60.0;
+    final imageSize = isWatch(context) ? 36.0 : 50.0;
+    final decodeSize = (imageSize * MediaQuery.devicePixelRatioOf(context))
+        .round();
     return SizedBox(
-      height: 60,
-      width: 60,
+      height: avatarSize,
+      width: avatarSize,
       child: Padding(
         padding: const EdgeInsets.all(2),
         child: BlocProvider(
@@ -333,11 +356,13 @@ class _ImagerWidgetState extends State<ImagerWidget> {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(50),
                       child: SizedBox(
-                        width: 50,
-                        height: 50,
+                        width: imageSize,
+                        height: imageSize,
                         child: Image.file(
                           File(state.imagePath!),
                           fit: BoxFit.cover,
+                          cacheWidth: decodeSize,
+                          cacheHeight: decodeSize,
                         ),
                       ),
                     ),
@@ -348,8 +373,8 @@ class _ImagerWidgetState extends State<ImagerWidget> {
                     return ClipRRect(
                       borderRadius: BorderRadius.circular(25),
                       child: SizedBox(
-                        width: 50,
-                        height: 50,
+                        width: imageSize,
+                        height: imageSize,
                         child: Image.asset(
                           'asset/image/assets/default_cover.png',
                           fit: BoxFit.cover,

@@ -10,6 +10,7 @@ import 'package:zephyr/page/search/cubit/search_cubit.dart';
 import 'package:zephyr/page/search_result/models/comic_number.dart';
 import 'package:zephyr/page/search_result/search_result.dart';
 import 'package:zephyr/type/enum.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/widgets/comic_entry/comic_entry.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry_grid.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry_mapper.dart';
@@ -113,73 +114,128 @@ class _SearchResultPageState extends State<_SearchResultPage>
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: SearchResultBar(searchEvent: searchEvent),
-      body: _bloc(),
-      floatingActionButton: SlideTransition(
-        position: _slideAnimation,
-        child: SpeedDial(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          buttonSize: const Size(56, 56),
-          childrenButtonSize: const Size(56, 56),
-          backgroundColor: colorScheme.primaryContainer,
-          foregroundColor: colorScheme.onPrimaryContainer,
-          icon: Icons.menu,
-          activeIcon: Icons.close,
-          useRotationAnimation: true,
-          animationDuration: const Duration(milliseconds: 300),
-          spacing: 12,
-          spaceBetweenChildren: 8,
+  Future<void> _openWatchActions() async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            SpeedDialChild(
-              child: const Icon(Icons.vertical_align_top),
-              label: '返回顶部',
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              backgroundColor: colorScheme.secondaryContainer,
-              foregroundColor: colorScheme.onSecondaryContainer,
-              onTap: () {
-                _scrollController.animateTo(
-                  0,
-                  duration: const Duration(milliseconds: 500),
-                  curve: Curves.easeInOut,
-                );
-              },
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.vertical_align_top),
+              title: const Text('返回顶部'),
+              onTap: () => Navigator.of(sheetContext).pop('top'),
             ),
-            SpeedDialChild(
-              child: const Icon(Icons.shortcut),
-              label: '跳转页面',
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              backgroundColor: colorScheme.secondaryContainer,
-              foregroundColor: colorScheme.onSecondaryContainer,
-              onTap: () async {
-                final int? targetPage = await showNumberInputDialog(
-                  context: context,
-                  title: '跳转',
-                  initialValue: searchEvent.page,
-                );
-
-                if (targetPage != null && context.mounted) {
-                  context.read<SearchBloc>().add(
-                    searchEvent.copyWith(
-                      page: targetPage,
-                      status: SearchStatus.initial,
-                    ),
-                  );
-                }
-              },
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.shortcut),
+              title: const Text('跳转页面'),
+              onTap: () => Navigator.of(sheetContext).pop('jump'),
             ),
           ],
         ),
       ),
+    );
+
+    if (!mounted || action == null) return;
+    if (action == 'top') {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeInOut,
+      );
+      return;
+    }
+
+    final targetPage = await showNumberInputDialog(
+      context: context,
+      title: '跳转',
+      initialValue: searchEvent.page,
+    );
+    if (targetPage != null && mounted) {
+      context.read<SearchBloc>().add(
+        searchEvent.copyWith(page: targetPage, status: SearchStatus.initial),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: SearchResultBar(
+        searchEvent: searchEvent,
+        compact: isWatch(context),
+      ),
+      body: _bloc(),
+      floatingActionButton: isWatch(context)
+          ? FloatingActionButton.small(
+              heroTag: const ValueKey('watch_search_actions'),
+              onPressed: _openWatchActions,
+              child: const Icon(Icons.menu),
+            )
+          : SlideTransition(
+              position: _slideAnimation,
+              child: SpeedDial(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                buttonSize: const Size(56, 56),
+                childrenButtonSize: const Size(56, 56),
+                backgroundColor: colorScheme.primaryContainer,
+                foregroundColor: colorScheme.onPrimaryContainer,
+                icon: Icons.menu,
+                activeIcon: Icons.close,
+                useRotationAnimation: true,
+                animationDuration: const Duration(milliseconds: 300),
+                spacing: 12,
+                spaceBetweenChildren: 8,
+                children: [
+                  SpeedDialChild(
+                    child: const Icon(Icons.vertical_align_top),
+                    label: '返回顶部',
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    backgroundColor: colorScheme.secondaryContainer,
+                    foregroundColor: colorScheme.onSecondaryContainer,
+                    onTap: () {
+                      _scrollController.animateTo(
+                        0,
+                        duration: const Duration(milliseconds: 500),
+                        curve: Curves.easeInOut,
+                      );
+                    },
+                  ),
+                  SpeedDialChild(
+                    child: const Icon(Icons.shortcut),
+                    label: '跳转页面',
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    backgroundColor: colorScheme.secondaryContainer,
+                    foregroundColor: colorScheme.onSecondaryContainer,
+                    onTap: () async {
+                      final int? targetPage = await showNumberInputDialog(
+                        context: context,
+                        title: '跳转',
+                        initialValue: searchEvent.page,
+                      );
+
+                      if (targetPage != null && context.mounted) {
+                        context.read<SearchBloc>().add(
+                          searchEvent.copyWith(
+                            page: targetPage,
+                            status: SearchStatus.initial,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
     );
   }
 

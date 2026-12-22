@@ -82,6 +82,13 @@ class ComicPictureWidget extends StatelessWidget {
                       fit: BoxFit.cover,
                       width: targetWidth,
                       height: targetHeight,
+                      cacheWidth:
+                          (targetWidth * MediaQuery.devicePixelRatioOf(context))
+                              .round(),
+                      cacheHeight:
+                          (targetHeight *
+                                  MediaQuery.devicePixelRatioOf(context))
+                              .round(),
                     ),
                   ),
                 ),

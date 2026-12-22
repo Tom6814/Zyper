@@ -8,6 +8,7 @@ import 'package:zephyr/page/comic_info/json/jm/jm_comic_info_json.dart';
 import 'package:zephyr/page/jm/jm_download/download.dart';
 import 'package:zephyr/type/pipe.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/foreground_task/data/download_task_json.dart';
 import 'package:zephyr/util/foreground_task/init.dart';
 import 'package:zephyr/widgets/toast.dart';
@@ -94,11 +95,16 @@ class _JmDownloadPageState extends State<JmDownloadPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: isWatch(context) ? 42 : null,
         title: ScrollableTitle(text: jmComicInfoJson.name),
         actions: [
           // 动态切换全选/取消全选按钮
           IconButton(
-            icon: Icon(isAllSelected ? Icons.deselect : Icons.select_all),
+            icon: Icon(
+              isAllSelected ? Icons.deselect : Icons.select_all,
+              size: isWatch(context) ? 20 : null,
+            ),
+            visualDensity: isWatch(context) ? VisualDensity.compact : null,
             onPressed: toggleSelectAll,
           ),
         ],
@@ -110,7 +116,9 @@ class _JmDownloadPageState extends State<JmDownloadPage> {
         itemBuilder: (context, index) {
           final series = jmComicInfoJson.series[index];
           return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5.0),
+            padding: EdgeInsets.symmetric(
+              vertical: isWatch(context) ? 3.0 : 5.0,
+            ),
             child: EpsWidget(
               series: series,
               downloaded: _downloadInfo[series.id.let(toInt)]!,
@@ -120,14 +128,19 @@ class _JmDownloadPageState extends State<JmDownloadPage> {
         },
       ),
       floatingActionButton: SizedBox(
-        width: 100, // 设置容器宽度，以容纳更长的文本
-        height: 56, // 设置容器高度，与默认的FloatingActionButton高度一致
+        width: isWatch(context) ? 78 : 100,
+        height: isWatch(context) ? 40 : 56,
         child: FloatingActionButton(
           onPressed: () {
             logger.d("开始下载");
             download();
           },
-          child: Text("开始下载", overflow: TextOverflow.ellipsis, maxLines: 1),
+          child: Text(
+            "开始下载",
+            overflow: TextOverflow.ellipsis,
+            maxLines: 1,
+            style: TextStyle(fontSize: isWatch(context) ? 12 : null),
+          ),
         ),
       ),
     );

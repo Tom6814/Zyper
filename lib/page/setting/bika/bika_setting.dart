@@ -39,7 +39,7 @@ class _BikaSettingPageState extends State<BikaSettingPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('哔咔设置')),
       body: ListView(
-        padding: kSettingPagePadding,
+        padding: settingPagePadding(context),
         children: [
           SettingSectionCard(
             title: '账号',

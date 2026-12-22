@@ -4,6 +4,7 @@ import 'package:zephyr/main.dart';
 import 'package:zephyr/object_box/objectbox.g.dart';
 import 'package:zephyr/page/download/widgets/eps.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/foreground_task/data/download_task_json.dart';
 import 'package:zephyr/util/foreground_task/init.dart';
 import 'package:zephyr/widgets/toast.dart';
@@ -83,11 +84,16 @@ class _DownloadPageState extends State<DownloadPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: isWatch(context) ? 42 : null,
         title: ScrollableTitle(text: comicInfo.title),
         actions: [
           // 动态切换全选/取消全选按钮
           IconButton(
-            icon: Icon(isAllSelected ? Icons.deselect : Icons.select_all),
+            icon: Icon(
+              isAllSelected ? Icons.deselect : Icons.select_all,
+              size: isWatch(context) ? 20 : null,
+            ),
+            visualDensity: isWatch(context) ? VisualDensity.compact : null,
             onPressed: toggleSelectAll,
           ),
         ],
@@ -99,7 +105,9 @@ class _DownloadPageState extends State<DownloadPage> {
         itemBuilder: (context, index) {
           final doc = epsInfo[index];
           return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5.0),
+            padding: EdgeInsets.symmetric(
+              vertical: isWatch(context) ? 3.0 : 5.0,
+            ),
             child: EpsWidget(
               doc: doc,
               downloaded: _downloadInfo[doc.order]!,
@@ -109,14 +117,19 @@ class _DownloadPageState extends State<DownloadPage> {
         },
       ),
       floatingActionButton: SizedBox(
-        width: 100, // 设置容器宽度，以容纳更长的文本
-        height: 56, // 设置容器高度，与默认的FloatingActionButton高度一致
+        width: isWatch(context) ? 78 : 100,
+        height: isWatch(context) ? 40 : 56,
         child: FloatingActionButton(
           onPressed: () {
             logger.d("开始下载");
             download();
           },
-          child: Text("开始下载", overflow: TextOverflow.ellipsis, maxLines: 1),
+          child: Text(
+            "开始下载",
+            overflow: TextOverflow.ellipsis,
+            maxLines: 1,
+            style: TextStyle(fontSize: isWatch(context) ? 12 : null),
+          ),
         ),
       ),
     );

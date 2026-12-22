@@ -18,8 +18,40 @@ import 'package:zephyr/util/download/download_progress_reporter.dart';
 import 'package:zephyr/util/download/qjs_download_runtime.dart';
 import 'package:zephyr/util/foreground_task/data/download_task_json.dart';
 import 'package:zephyr/util/get_path.dart';
+import 'package:zephyr/util/watch_mode_store.dart';
 
 const _kTaskCancelledMessage = '__DOWNLOAD_TASK_CANCELLED__';
+const int _metadataMaxAttempts = 8;
+
+Future<T> _retryMetadata<T>(
+  Future<T> Function() task,
+  Future<void> Function() ensureTaskRunning,
+) async {
+  Object? lastError;
+  StackTrace? lastStackTrace;
+
+  for (var attempt = 0; attempt < _metadataMaxAttempts; attempt++) {
+    await ensureTaskRunning();
+    try {
+      return await task();
+    } catch (e, s) {
+      if (e.toString().contains(_kTaskCancelledMessage) ||
+          e.toString().contains('404')) {
+        rethrow;
+      }
+      lastError = e;
+      lastStackTrace = s;
+      logger.e('下载元数据请求失败（第 ${attempt + 1} 次）', error: e, stackTrace: s);
+      await ensureTaskRunning();
+      await Future.delayed(Duration(seconds: (attempt + 1).clamp(1, 5)));
+    }
+  }
+
+  Error.throwWithStackTrace(
+    lastError ?? Exception('下载元数据请求失败'),
+    lastStackTrace ?? StackTrace.current,
+  );
+}
 
 Future<void> bikaDownloadTask(
   DownloadProgressReporter reporter,
@@ -140,15 +172,18 @@ Future<void> bikaDownloadTask(
 
     logger.d(comicInfo.toJson());
 
-    final coverPath = await downloadPicture(
-      from: From.bika,
-      url: comicInfo.thumb.fileServer,
-      path: comicInfo.thumb.path,
-      cartoonId: comicInfo.id,
-      pictureType: PictureType.cover,
-      chapterId: comicInfo.id,
-      proxy: task.bikaInfo.proxy.let(toInt),
-      qjsName: runtimeName,
+    final coverPath = await _retryMetadata(
+      () => downloadPicture(
+        from: From.bika,
+        url: comicInfo.thumb.fileServer,
+        path: comicInfo.thumb.path,
+        cartoonId: comicInfo.id,
+        pictureType: PictureType.cover,
+        chapterId: comicInfo.id,
+        proxy: task.bikaInfo.proxy.let(toInt),
+        qjsName: runtimeName,
+      ),
+      ensureTaskRunning,
     );
 
     if (coverPath.startsWith('404')) {
@@ -171,7 +206,10 @@ Future<void> bikaDownloadTask(
       reporter.updateMessage(message);
     }
 
-    progressTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+    final watchMode = await loadSavedWatchMode();
+    progressTimer = Timer.periodic(Duration(seconds: watchMode ? 3 : 1), (
+      timer,
+    ) {
       if (!isCancelled) {
         updateTaskStatus(reporter.message);
       }
@@ -181,32 +219,8 @@ Future<void> bikaDownloadTask(
       int progress = 0;
       for (var doc in pagesDocs) {
         await ensureTaskRunning();
-        await downloadPicture(
-          from: From.bika,
-          url: doc.media.fileServer,
-          path: doc.media.path,
-          cartoonId: comicInfo.id,
-          pictureType: PictureType.comic,
-          chapterId: doc.docId,
-          proxy: task.bikaInfo.proxy.let(toInt),
-          qjsName: runtimeName,
-        );
-        progress++;
-        updateProgress(
-          progress,
-          "漫画下载进度: ${(progress / pagesDocs.length * 100).toStringAsFixed(2)}%",
-        );
-      }
-    } else {
-      final pool = Pool(10);
-
-      int progress = 0;
-      int lastReportedPercent = 0;
-
-      final List<Future<void>> downloadTasks = pagesDocs.map((doc) {
-        return pool.withResource(() async {
-          await ensureTaskRunning();
-          await downloadPicture(
+        await _retryMetadata(
+          () => downloadPicture(
             from: From.bika,
             url: doc.media.fileServer,
             path: doc.media.path,
@@ -215,6 +229,36 @@ Future<void> bikaDownloadTask(
             chapterId: doc.docId,
             proxy: task.bikaInfo.proxy.let(toInt),
             qjsName: runtimeName,
+          ),
+          ensureTaskRunning,
+        );
+        progress++;
+        updateProgress(
+          progress,
+          "漫画下载进度: ${(progress / pagesDocs.length * 100).toStringAsFixed(2)}%",
+        );
+      }
+    } else {
+      final pool = Pool(watchMode ? 3 : 10);
+
+      int progress = 0;
+      int lastReportedPercent = 0;
+
+      final List<Future<void>> downloadTasks = pagesDocs.map((doc) {
+        return pool.withResource(() async {
+          await ensureTaskRunning();
+          await _retryMetadata(
+            () => downloadPicture(
+              from: From.bika,
+              url: doc.media.fileServer,
+              path: doc.media.path,
+              cartoonId: comicInfo.id,
+              pictureType: PictureType.comic,
+              chapterId: doc.docId,
+              proxy: task.bikaInfo.proxy.let(toInt),
+              qjsName: runtimeName,
+            ),
+            ensureTaskRunning,
           );
 
           progress++;
@@ -258,21 +302,14 @@ Future<Comic> _getComicInfo(
   required String qjsRuntimeName,
   required Future<void> Function() ensureTaskRunning,
 }) async {
-  Map<String, dynamic> result = {};
-  while (true) {
-    await ensureTaskRunning();
-    try {
-      result = await getComicInfo(
-        comicId,
-        imageQuality: "original",
-        qjsRuntimeName: qjsRuntimeName,
-      );
-      break;
-    } catch (e, s) {
-      await ensureTaskRunning();
-      logger.d(e, stackTrace: s);
-    }
-  }
+  final result = await _retryMetadata(
+    () => getComicInfo(
+      comicId,
+      imageQuality: "original",
+      qjsRuntimeName: qjsRuntimeName,
+    ),
+    ensureTaskRunning,
+  );
 
   // 打补丁
   result['data']['comic']['_creator']['slogan'] ??= "";
@@ -308,49 +345,31 @@ Future<List<eps.Doc>> _getEps(
   List<Map<String, dynamic>> results = [];
   if (slowDownload) {
     for (int i = 1; i <= totalPages; i++) {
-      while (true) {
-        await ensureTaskRunning();
-        try {
-          results.add(
-            await getEps(
-              comic.id,
-              i,
-              imageQuality: "original",
-              qjsRuntimeName: qjsRuntimeName,
-            ),
-          );
-          break;
-        } catch (e, s) {
-          await ensureTaskRunning();
-          logger.e(e, stackTrace: s);
-        }
-      }
-    }
-  } else {
-    // 创建一个Future列表，用于并行请求
-    List<Future<Map<String, dynamic>>> futures = [];
-    for (int i = 1; i <= totalPages; i++) {
-      futures.add(
-        getEps(
-          comic.id,
-          i,
-          imageQuality: "original",
-          qjsRuntimeName: qjsRuntimeName,
+      results.add(
+        await _retryMetadata(
+          () => getEps(
+            comic.id,
+            i,
+            imageQuality: "original",
+            qjsRuntimeName: qjsRuntimeName,
+          ),
+          ensureTaskRunning,
         ),
       );
     }
-
-    // 并行执行所有请求
-    while (true) {
-      try {
-        await ensureTaskRunning();
-        results = await Future.wait(futures);
-        break;
-      } catch (e, s) {
-        await ensureTaskRunning();
-        logger.e(e, stackTrace: s);
-      }
-    }
+  } else {
+    results = await _retryMetadata(
+      () => Future.wait([
+        for (int i = 1; i <= totalPages; i++)
+          getEps(
+            comic.id,
+            i,
+            imageQuality: "original",
+            qjsRuntimeName: qjsRuntimeName,
+          ),
+      ]),
+      ensureTaskRunning,
+    );
   }
 
   // 处理结果
@@ -375,6 +394,7 @@ Future<Pages> _fetchBKMedia(
   int page = 1;
   List<PagesDoc> pagesDocs = [];
 
+  var consecutiveFailures = 0;
   while (true) {
     await ensureTaskRunning();
     Map<String, dynamic> result = {};
@@ -386,9 +406,13 @@ Future<Pages> _fetchBKMedia(
         imageQuality: "original",
         qjsRuntimeName: qjsRuntimeName,
       );
+      consecutiveFailures = 0;
     } catch (e, s) {
       await ensureTaskRunning();
       logger.e(e, stackTrace: s);
+      consecutiveFailures++;
+      if (consecutiveFailures >= _metadataMaxAttempts) rethrow;
+      await Future.delayed(Duration(seconds: consecutiveFailures.clamp(1, 5)));
       continue;
     }
     var temp = p.Page.fromJson(result);

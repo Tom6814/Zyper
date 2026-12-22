@@ -1,5 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:flutter/widgets.dart';
+import 'package:zephyr/util/device_watch.dart';
+
 const int kReadModeColumn = 0;
 const int kReadModeRowLtr = 1;
 const int kReadModeRowRtl = 2;
@@ -62,4 +65,8 @@ double getConstrainedImageWidth({
   final widthFactor = (1 - (clampedPercent * 2 / 100)).clamp(0.4, 1.0);
   final targetWidth = containerWidth * widthFactor;
   return math.max(1, targetWidth);
+}
+
+bool effectiveDoublePageMode(BuildContext context, bool enabled) {
+  return enabled && !isWatch(context);
 }

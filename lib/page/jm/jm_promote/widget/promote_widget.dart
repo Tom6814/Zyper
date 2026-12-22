@@ -8,6 +8,7 @@ import 'package:zephyr/page/jm/jm_promote/json/promote/jm_promote_json.dart';
 import 'package:zephyr/type/pipe.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
 import 'package:zephyr/util/debouncer.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/router/router.gr.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry_mapper.dart';
@@ -29,7 +30,14 @@ class PromoteWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final materialColorScheme = context.theme.colorScheme;
-    final double itemWidth = (isTabletWithOutContext() ? 200 : 150) * 0.75;
+    final watchMode = isWatch(context);
+    final double itemWidth =
+        (watchMode
+            ? 110
+            : isTabletWithOutContext()
+            ? 200
+            : 150) *
+        0.75;
     final double itemHeight = itemWidth / 0.75;
     const double headerHeight = 33.0;
     const double verticalPadding = 10.0;
@@ -55,7 +63,7 @@ class PromoteWidget extends StatelessWidget {
                   Text(
                     getTitle(),
                     style: TextStyle(
-                      fontSize: 16,
+                      fontSize: watchMode ? 13 : 16,
                       fontWeight: FontWeight.bold,
                       color: materialColorScheme.onSurface,
                     ),
@@ -91,7 +99,7 @@ class PromoteWidget extends StatelessWidget {
                     },
                     child: Icon(
                       Icons.arrow_forward_ios,
-                      size: 16,
+                      size: watchMode ? 13 : 16,
                       color: materialColorScheme.onSurface.withValues(
                         alpha: 0.5,
                       ),

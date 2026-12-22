@@ -17,6 +17,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_socks_proxy/socks_proxy.dart';
 import 'package:logger/logger.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:zephyr/config/bika/bika_setting.dart';
@@ -38,12 +39,14 @@ import 'package:zephyr/util/desktop/intent.dart';
 import 'package:zephyr/util/desktop/native_window.dart';
 import 'package:zephyr/util/desktop/system_tray.dart';
 import 'package:zephyr/util/desktop/window_logic.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/error_filter.dart';
 import 'package:zephyr/util/get_path.dart';
 import 'package:zephyr/util/jm_url_set.dart';
 import 'package:zephyr/util/manage_cache.dart';
 import 'package:zephyr/util/router/router.dart';
 import 'package:zephyr/util/sundry.dart';
+import 'package:zephyr/util/watch_mode_store.dart';
 
 late final ObjectBox objectbox;
 
@@ -178,6 +181,30 @@ Future<void> main() async {
   );
 }
 
+Future<void> _applyWatchReaderDefaults(
+  GlobalSettingCubit globalSettingCubit,
+) async {
+  const appliedKey = 'watch_reader_defaults_applied';
+  final preferences = await SharedPreferences.getInstance();
+  if (preferences.getBool(appliedKey) ?? false) return;
+
+  globalSettingCubit.updateState((current) {
+    final readMode = current.readMode == 0 ? 1 : current.readMode;
+    return current.copyWith(
+      readMode: readMode,
+      readSetting: current.readSetting.copyWith(
+        readMode: readMode,
+        doubleTapZoom: true,
+        doubleTapOpenMenu: false,
+        doublePageMode: false,
+        noAnimation: true,
+        volumeKeyPageTurn: false,
+      ),
+    );
+  });
+  await preferences.setBool(appliedKey, true);
+}
+
 Future<(GlobalSettingCubit, JmSettingCubit, BikaSettingCubit)>
 _initServices() async {
   // 初始化rust
@@ -193,18 +220,6 @@ _initServices() async {
   if (kDebugMode) {
     setQjsErrorStackEnabled(enabled: true);
     await enableProxy();
-  } else {
-    await initQjsRuntimeWithBundle(
-      runtimeName: "bikaComic",
-      bundleName: "bikaComic",
-      bundleJs: getJsBundle(name: "bikaComic"),
-    );
-
-    await initQjsRuntimeWithBundle(
-      runtimeName: "jmComic",
-      bundleName: "jmComic",
-      bundleJs: getJsBundle(name: "jmComic"),
-    );
   }
 
   // 初始化前台任务
@@ -225,8 +240,12 @@ _initServices() async {
   final isWin = Platform.isWindows;
   final cache = PaintingBinding.instance.imageCache;
 
-  cache.maximumSizeBytes = 200 * 1024 * 1024 * (isWin ? 3 : 1);
-  cache.maximumSize = 50 * (isWin ? 3 : 1);
+  final watchMode = isWatchWithOutContext();
+  cache.maximumSizeBytes = watchMode
+      ? 32 * 1024 * 1024
+      : 200 * 1024 * 1024 * (isWin ? 3 : 1);
+  cache.maximumSize = watchMode ? 24 : 50 * (isWin ? 3 : 1);
+  await saveWatchMode(watchMode);
 
   // 如果是手机的话就固定为只能使用横屏模式
   if (!isTabletWithOutContext()) {
@@ -254,6 +273,10 @@ _initServices() async {
 
   final bikaSettingCubit = BikaSettingCubit();
   await bikaSettingCubit.initBox();
+
+  if (watchMode) {
+    await _applyWatchReaderDefaults(globalSettingCubit);
+  }
   // await initCfIpList('https://ip.164746.xyz/ipTop.html');
 
   if (globalSettingCubit.state.needCleanCache) {
@@ -451,6 +474,10 @@ class _MyAppState extends State<MyApp> with WindowListener, TrayListener {
   @override
   Widget build(BuildContext context) {
     final globalSettingState = context.watch<GlobalSettingCubit>().state;
+    final watchMode = isWatchWithOutContext();
+    final dialogInsetPadding = watchMode
+        ? const EdgeInsets.symmetric(horizontal: 8, vertical: 16)
+        : null;
 
     return DynamicColorBuilder(
       builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
@@ -515,6 +542,15 @@ class _MyAppState extends State<MyApp> with WindowListener, TrayListener {
               child: content,
             );
 
+            if (isWatch(context)) {
+              // 系统大字体在小屏幕上会迅速造成溢出；手表模式限制在紧凑范围内。
+              content = MediaQuery.withClampedTextScaling(
+                minScaleFactor: 0.85,
+                maxScaleFactor: 1.0,
+                child: content,
+              );
+            }
+
             // 桌面平台添加自定义标题栏
             if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
               return Column(
@@ -548,6 +584,7 @@ class _MyAppState extends State<MyApp> with WindowListener, TrayListener {
             canvasColor: lightColorScheme.surfaceContainer,
             dialogTheme: DialogThemeData(
               backgroundColor: lightColorScheme.surfaceContainer,
+              insetPadding: dialogInsetPadding,
             ),
           ),
           darkTheme: ThemeData.dark().copyWith(
@@ -556,6 +593,7 @@ class _MyAppState extends State<MyApp> with WindowListener, TrayListener {
                 : darkColorScheme.surface,
             tabBarTheme: TabBarThemeData(dividerColor: Colors.transparent),
             colorScheme: darkColorScheme,
+            dialogTheme: DialogThemeData(insetPadding: dialogInsetPadding),
           ),
         );
       },

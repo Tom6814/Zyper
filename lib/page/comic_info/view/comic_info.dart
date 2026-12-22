@@ -13,6 +13,7 @@ import 'package:zephyr/page/comic_info/json/jm/jm_comic_info_json.dart'
 import 'package:zephyr/page/comic_info/json/normal/normal_comic_all_info.dart';
 import 'package:zephyr/type/pipe.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/get_path.dart';
 import 'package:zephyr/util/sundry.dart';
 
@@ -95,20 +96,23 @@ class _ComicInfoState extends State<_ComicInfo>
   @override
   Widget build(BuildContext context) {
     final stringSelectDate = context.watch<StringSelectCubit>().state;
+    final watchMode = isWatch(context);
     super.build(context);
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: watchMode ? 42 : null,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: Icon(Icons.arrow_back, size: watchMode ? 20 : null),
           onPressed: () => context.pop(),
         ),
         actions: [
-          const SizedBox(width: 50),
+          if (!watchMode) const SizedBox(width: 50),
           IconButton(
-            icon: const Icon(Icons.home),
+            icon: Icon(Icons.home, size: watchMode ? 20 : null),
+            visualDensity: watchMode ? VisualDensity.compact : null,
             onPressed: () => popToRoot(context),
           ),
-          Expanded(child: Container()),
+          if (!watchMode) Expanded(child: Container()),
           PopupMenuButton<MenuOption>(
             onSelected: (MenuOption item) {
               switch (item) {
@@ -216,8 +220,8 @@ class _ComicInfoState extends State<_ComicInfo>
       ),
       floatingActionButton: _loadingComplete
           ? SizedBox(
-              width: 100,
-              height: 56,
+              width: watchMode ? 82 : 100,
+              height: watchMode ? 44 : 56,
               child: FloatingActionButton(
                 onPressed: () => goToComicRead(
                   context,
@@ -230,6 +234,7 @@ class _ComicInfoState extends State<_ComicInfo>
                   stringSelectDate.isNotEmpty ? '继续阅读' : '开始阅读',
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
+                  style: TextStyle(fontSize: watchMode ? 12 : null),
                 ),
               ),
             )
@@ -329,7 +334,7 @@ class _ComicInfoState extends State<_ComicInfo>
       widgets.add(
         SelectableText(
           comicInfo.description.let(t2s),
-          style: const TextStyle(fontSize: 14, height: 1.5),
+          style: TextStyle(fontSize: isWatch(context) ? 12 : 14, height: 1.45),
         ),
       );
     }
@@ -370,7 +375,7 @@ class _ComicInfoState extends State<_ComicInfo>
         comicList: normalComicAllInfo.recommend,
         from: widget.from,
       ),
-      const SizedBox(height: 180),
+      SizedBox(height: isWatch(context) ? 72 : 180),
     ]);
 
     return RefreshIndicator(

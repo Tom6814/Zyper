@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
 import 'package:zephyr/page/comments/widgets/title.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 
 class ComicReadAppBar extends StatelessWidget {
   final String title;
@@ -41,8 +42,9 @@ class ComicReadAppBar extends StatelessWidget {
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
               child: AppBar(
+                toolbarHeight: isWatch(context) ? 42 : null,
                 title: ScrollableTitle(text: title),
-                titleSpacing: 6,
+                titleSpacing: isWatch(context) ? 2 : 6,
                 backgroundColor: colorScheme.surface.withValues(alpha: 0.78),
                 surfaceTintColor: Colors.transparent,
                 elevation: isMenuVisible ? 4.0 : 0.0,

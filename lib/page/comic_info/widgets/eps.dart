@@ -5,6 +5,7 @@ import 'package:zephyr/cubit/string_select.dart';
 import 'package:zephyr/page/comic_info/json/normal/normal_comic_all_info.dart';
 import 'package:zephyr/type/pipe.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 
 import '../../../type/enum.dart';
 import '../../../util/router/router.gr.dart';
@@ -64,7 +65,7 @@ class EpButtonWidget extends StatelessWidget {
       child: Container(
         width: double.infinity,
         margin: EdgeInsets.symmetric(horizontal: 0),
-        padding: EdgeInsets.all(12),
+        padding: EdgeInsets.all(isWatch(context) ? 9 : 12),
         decoration: BoxDecoration(
           color: context.backgroundColor,
           borderRadius: BorderRadius.circular(10),
@@ -78,7 +79,14 @@ class EpButtonWidget extends StatelessWidget {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [Text(doc.name, style: TextStyle(fontSize: 16))],
+          children: [
+            Text(
+              doc.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: isWatch(context) ? 13 : 16),
+            ),
+          ],
         ),
       ),
     );

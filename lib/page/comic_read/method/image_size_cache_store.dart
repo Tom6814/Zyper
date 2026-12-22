@@ -87,7 +87,7 @@ class ImageSizeCacheStore {
     }
 
     final payload = builder.toBytes();
-    final compressed = await zstdCompressBytes(raw: payload, level: 10);
+    final compressed = await zstdCompressBytes(raw: payload, level: 3);
     final output = BytesBuilder(copy: false)
       ..add(_zstdCompressedMagic)
       ..add(compressed);

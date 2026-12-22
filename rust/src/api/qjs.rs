@@ -8,6 +8,7 @@ use rquickjs_playground::{
 };
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 use tokio::sync::{Mutex as AsyncMutex, RwLock};
 
@@ -20,11 +21,13 @@ static QJS_RUNTIMES: OnceLock<RwLock<QjsRuntimeMap>> = OnceLock::new();
 static QJS_IN_FLIGHT_TASKS: OnceLock<RwLock<QjsInFlightTaskMap>> = OnceLock::new();
 static QJS_RUNTIME_INIT_LOCK: OnceLock<AsyncMutex<()>> = OnceLock::new();
 static DART_CALLBACK_RT: OnceLock<Mutex<tokio::runtime::Runtime>> = OnceLock::new();
+static QJS_BYTECODE_CACHE: OnceLock<RwLock<HashMap<u64, Vec<u8>>>> = OnceLock::new();
 
 const BIKA_JS_BUNDLE: &str = include_str!("../../assets/bikaComic.bundle.cjs");
 const JM_JS_BUNDLE: &str = include_str!("../../assets/JmComic.bundle.cjs");
 const DEFAULT_RUNTIME_NAME: &str = "default";
 const QJS_RUNTIME_CANCELLED_ERROR_CODE: &str = "__QJS_RUNTIME_CANCELLED__";
+const QJS_PERSISTENT_BYTECODE_VERSION: &str = "breeze-watch-v1";
 
 fn qjs_runtime_map() -> &'static RwLock<QjsRuntimeMap> {
     QJS_RUNTIMES.get_or_init(|| RwLock::new(HashMap::new()))
@@ -32,6 +35,48 @@ fn qjs_runtime_map() -> &'static RwLock<QjsRuntimeMap> {
 
 fn qjs_in_flight_task_map() -> &'static RwLock<QjsInFlightTaskMap> {
     QJS_IN_FLIGHT_TASKS.get_or_init(|| RwLock::new(HashMap::new()))
+}
+
+fn qjs_bytecode_cache() -> &'static RwLock<HashMap<u64, Vec<u8>>> {
+    QJS_BYTECODE_CACHE.get_or_init(|| RwLock::new(HashMap::new()))
+}
+
+fn qjs_bytecode_cache_dir() -> PathBuf {
+    #[cfg(target_os = "android")]
+    {
+        return PathBuf::from("/data/data/com.zephyr.breeze/files/qjs_bytecode");
+    }
+
+    #[cfg(not(target_os = "android"))]
+    {
+        std::env::temp_dir().join("breeze_qjs_bytecode")
+    }
+}
+
+fn qjs_bytecode_cache_file(source_hash: u64) -> PathBuf {
+    qjs_bytecode_cache_dir().join(format!("{source_hash:016x}.bzbc"))
+}
+
+async fn read_persistent_bytecode(source_hash: u64) -> Option<Vec<u8>> {
+    tokio::fs::read(qjs_bytecode_cache_file(source_hash))
+        .await
+        .ok()
+}
+
+async fn write_persistent_bytecode(source_hash: u64, blob: &[u8]) {
+    let path = qjs_bytecode_cache_file(source_hash);
+    let Some(parent) = path.parent() else {
+        return;
+    };
+    if tokio::fs::create_dir_all(parent).await.is_err() {
+        return;
+    }
+
+    let tmp_path = path.with_extension("tmp");
+    if tokio::fs::write(&tmp_path, blob).await.is_err() {
+        return;
+    }
+    let _ = tokio::fs::rename(&tmp_path, &path).await;
 }
 
 fn qjs_runtime_init_lock() -> &'static AsyncMutex<()> {
@@ -208,6 +253,74 @@ fn cancel_runtime_tasks(runtime: &AsyncHostRuntime, task_ids: &[u64]) {
 }
 
 async fn load_bundle_inner(runtime: &AsyncHostRuntime, name: &str, bundle_js: &str) -> Result<()> {
+    let source_hash = rquickjs_playground::bytecode::source_fingerprint(bundle_js);
+
+    let cached_blob = {
+        let cache = qjs_bytecode_cache().read().await;
+        cache.get(&source_hash).cloned()
+    };
+
+    let blob = if let Some(blob) = cached_blob {
+        Some(blob)
+    } else {
+        let disk_blob = read_persistent_bytecode(source_hash).await;
+        if let Some(blob) = disk_blob.as_ref() {
+            let mut cache = qjs_bytecode_cache().write().await;
+            cache.insert(source_hash, blob.clone());
+        }
+        disk_blob
+    };
+
+    if let Some(blob) = blob {
+        match rquickjs_playground::bytecode::load_bundle(
+            runtime,
+            name,
+            bundle_js,
+            QJS_PERSISTENT_BYTECODE_VERSION,
+            &blob,
+        )
+        .await
+        {
+            Ok(()) => return Ok(()),
+            Err(error) => {
+                tracing::warn!("QJS 字节码加载失败，回退重新编译: {error}");
+            }
+        }
+    }
+
+    match rquickjs_playground::bytecode::compile_bundle(
+        name,
+        bundle_js,
+        QJS_PERSISTENT_BYTECODE_VERSION,
+    )
+    .await
+    {
+        Ok(blob) => {
+            {
+                let mut cache = qjs_bytecode_cache().write().await;
+                cache.insert(source_hash, blob.clone());
+            }
+            write_persistent_bytecode(source_hash, &blob).await;
+            match rquickjs_playground::bytecode::load_bundle(
+                runtime,
+                name,
+                bundle_js,
+                QJS_PERSISTENT_BYTECODE_VERSION,
+                &blob,
+            )
+            .await
+            {
+                Ok(()) => return Ok(()),
+                Err(error) => {
+                    tracing::warn!("QJS 新编译字节码加载失败，回退源码加载: {error}");
+                }
+            }
+        }
+        Err(error) => {
+            tracing::warn!("QJS 字节码编译失败，回退源码加载: {error}");
+        }
+    }
+
     runtime
         .bundle_load(name, bundle_js)
         .await
@@ -455,6 +568,7 @@ pub fn set_http_proxy(proxy: String) -> Result<()> {
         http_proxy: Some(proxy),
         socks5_proxy: None,
         disable_tls_verify: true,
+        ..HttpClientConfig::default()
     })
     .map_err(|err| anyhow!("设置 http 代理失败: {err}"))
 }
@@ -467,6 +581,7 @@ pub fn set_socks5_proxy(proxy: String) -> Result<()> {
         http_proxy: None,
         socks5_proxy: Some(proxy),
         disable_tls_verify: false,
+        ..HttpClientConfig::default()
     })
     .map_err(|err| anyhow!("设置 socks5 代理失败: {err}"))
 }

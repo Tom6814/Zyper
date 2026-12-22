@@ -1,8 +1,10 @@
 import 'package:bloc/bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
+import 'package:pool/pool.dart';
 import 'package:stream_transform/stream_transform.dart';
 import 'package:zephyr/main.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/widgets/picture_bloc/models/models.dart';
 
 import '../../../network/http/picture/picture.dart';
@@ -19,6 +21,8 @@ EventTransformer<E> throttleDroppable<E>(Duration duration) {
 }
 
 class PictureBloc extends Bloc<GetPicture, PictureLoadState> {
+  static final Pool _downloadPool = Pool(isWatchWithOutContext() ? 4 : 10);
+
   PictureBloc() : super(PictureLoadState()) {
     on<GetPicture>(
       _fetchImage,
@@ -33,13 +37,15 @@ class PictureBloc extends Bloc<GetPicture, PictureLoadState> {
     emit(state.copyWith(status: PictureLoadStatus.initial));
 
     try {
-      var picturePath = await getCachePicture(
-        from: event.pictureInfo.from,
-        url: event.pictureInfo.url,
-        path: event.pictureInfo.path,
-        cartoonId: event.pictureInfo.cartoonId,
-        pictureType: event.pictureInfo.pictureType,
-        chapterId: event.pictureInfo.chapterId,
+      var picturePath = await _downloadPool.withResource(
+        () => getCachePicture(
+          from: event.pictureInfo.from,
+          url: event.pictureInfo.url,
+          path: event.pictureInfo.path,
+          cartoonId: event.pictureInfo.cartoonId,
+          pictureType: event.pictureInfo.pictureType,
+          chapterId: event.pictureInfo.chapterId,
+        ),
       );
 
       emit(

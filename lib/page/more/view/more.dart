@@ -9,6 +9,7 @@ import 'package:zephyr/network/http/jm/http_request.dart';
 import 'package:zephyr/page/more/more.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/type/pipe.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/util/json/json_dispose.dart';
 import 'package:zephyr/widgets/toast.dart';
 
@@ -47,13 +48,17 @@ class _MorePageState extends State<MorePage> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
+    final watchMode = isWatch(context);
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('更多'),
+        toolbarHeight: watchMode ? 44 : null,
+        title: Text('更多', style: TextStyle(fontSize: watchMode ? 15 : null)),
         actions: [
           IconButton(
             tooltip: '刷新',
-            icon: const Icon(Icons.refresh),
+            icon: Icon(Icons.refresh, size: watchMode ? 20 : null),
+            visualDensity: watchMode ? VisualDensity.compact : null,
             onPressed: () => eventBus.fire(RefreshEvent()),
           ),
         ],
@@ -66,7 +71,12 @@ class _MorePageState extends State<MorePage> {
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
           ),
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+          padding: EdgeInsets.fromLTRB(
+            watchMode ? 6 : 12,
+            watchMode ? 6 : 12,
+            watchMode ? 6 : 12,
+            watchMode ? 14 : 24,
+          ),
           children: [
             if (_showBikaSection)
               _SectionCard(
@@ -74,13 +84,13 @@ class _MorePageState extends State<MorePage> {
                 icon: Icons.auto_stories_outlined,
                 child: const BikaUserInfoWidget(),
               ),
-            if (_showBikaSection) const SizedBox(height: 12),
+            if (_showBikaSection) SizedBox(height: watchMode ? 8 : 12),
             const _SectionCard(
               title: '禁漫',
               icon: Icons.person_outline,
               child: JMUserInfoWidget(),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: watchMode ? 8 : 12),
             const _SectionCard(
               title: '应用设置',
               icon: Icons.tune,

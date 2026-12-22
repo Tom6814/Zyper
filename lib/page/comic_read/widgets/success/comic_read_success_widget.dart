@@ -99,7 +99,10 @@ class _ComicReadSuccessWidgetState extends State<ComicReadSuccessWidget> {
 
               final totalSlots = getReadModeSlotCount(
                 imageCount: widget.epInfo.length,
-                enableDoublePage: readSetting.doublePageMode,
+                enableDoublePage: effectiveDoublePageMode(
+                  innerContext,
+                  readSetting.doublePageMode,
+                ),
               );
               cubit.updateTotalSlots(totalSlots);
               widget.onReady(innerContext, readSetting, readMode);

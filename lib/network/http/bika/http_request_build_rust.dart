@@ -8,6 +8,7 @@ import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/type/pipe.dart';
 import 'package:zephyr/util/direct_dio.dart';
 import 'package:zephyr/util/event/event.dart';
+import 'package:zephyr/util/qjs_runtime_manager.dart';
 
 const _kQjsRuntimeCancelled = '__QJS_RUNTIME_CANCELLED__';
 const _kDownloadTaskCancelled = '__DOWNLOAD_TASK_CANCELLED__';
@@ -46,6 +47,7 @@ Future<Map<String, dynamic>> request(
         argsJson: args,
       );
     } else {
+      await ensureBuiltInQjsRuntime(qjsName);
       raw = await rust_qjs.qjsCall(
         runtimeName: qjsName,
         fnPath: 'bikaRequest',

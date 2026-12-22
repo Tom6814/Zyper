@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/page/comic_read/method/image_size_cache_store.dart';
+import 'package:zephyr/util/device_watch.dart';
 
 class ImageSizeState {
   final Map<int, Size> sizeCache;
@@ -23,8 +24,6 @@ class ImageSizeState {
 }
 
 class ImageSizeCubit extends Cubit<ImageSizeState> {
-  static const Duration _saveDebounceDuration = Duration(milliseconds: 300);
-
   final int count;
   final double defaultWidth;
   final double defaultHeight;
@@ -163,9 +162,14 @@ class ImageSizeCubit extends Cubit<ImageSizeState> {
   void _markDirtyAndScheduleSave() {
     _hasPendingSave = true;
     _saveTimer?.cancel();
-    _saveTimer = Timer(_saveDebounceDuration, () {
-      unawaited(flushNow());
-    });
+    _saveTimer = Timer(
+      isWatchWithOutContext()
+          ? const Duration(milliseconds: 1500)
+          : const Duration(milliseconds: 300),
+      () {
+        unawaited(flushNow());
+      },
+    );
   }
 
   Future<void> flushNow() async {

@@ -10,6 +10,7 @@ import 'package:zephyr/page/comic_read/widgets/image/read_image_widget.dart';
 import 'package:zephyr/page/comic_read/widgets/layout/read_layout.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
+import 'package:zephyr/util/device_watch.dart';
 import 'package:zephyr/widgets/picture_bloc/models/picture_info.dart';
 
 class ColumnModeWidget extends StatefulWidget {
@@ -104,7 +105,7 @@ class _ColumnModeWidgetState extends State<ColumnModeWidget> {
           physics: physics,
           itemCount: widget.length,
           itemBuilder: currentItemBuilder,
-          cacheExtent: context.screenHeight * 2,
+          cacheExtent: context.screenHeight * (isWatch(context) ? 0.7 : 2),
           controller: widget.scrollController,
         );
 
