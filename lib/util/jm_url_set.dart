@@ -84,22 +84,11 @@ bool _isQjsRuntimeCancelledError(Object error) {
   return error.toString().contains(_kQjsRuntimeCancelled);
 }
 
-Future<void>? _fastestUrlsMeasurementFuture;
-
 Future<void> ensureJmFastestUrlsOnce({
   String qjsRuntimeName = 'jmComic',
 }) async {
-  _fastestUrlsMeasurementFuture ??= Future.wait([
-    setFastestUrlIndex(qjsRuntimeName: qjsRuntimeName),
-    setFastestImagesUrlIndex(qjsRuntimeName: qjsRuntimeName),
-  ]);
-  try {
-    await _fastestUrlsMeasurementFuture;
-  } catch (e) {
-    _fastestUrlsMeasurementFuture = null;
-    if (_isQjsRuntimeCancelledError(e)) rethrow;
-    logger.e('禁漫线路测速失败，继续使用默认线路', error: e);
-  }
+  // 新版 JM 插件在请求内部做动态域名发现、缓存与失败自愈；
+  // 旧的 getFastestUrlIndex 导出已经移除，手表端不再额外发起一轮测速请求。
 }
 
 Future<void> setFastestUrlIndex({String qjsRuntimeName = 'jmComic'}) async {

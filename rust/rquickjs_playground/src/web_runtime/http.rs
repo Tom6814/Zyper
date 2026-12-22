@@ -653,6 +653,7 @@ pub fn build_http_client_ex(
     config: &HttpClientConfig,
     options: BuildHttpClientOptions,
 ) -> AnyResult<ClientWithMiddleware> {
+    super::ensure_rustls_crypto_provider();
     let mut builder = Client::builder()
         .timeout(options.timeout.unwrap_or(Duration::from_secs(30)))
         // 复用连接能省掉每请求一次握手；空闲 10s 就断开，这样 Clash 切节点后
@@ -809,7 +810,10 @@ async fn http_request_inner_async(
     // ECH：URL 保持域名、SNI 加密（外层是 ECHConfig 的 public_name）。
     // 命中 ECH 表时用专用 client，并跳过 DNS 校验——IP 在登记时已校验，
     // 而这里的 DNS 查询本身可能被污染（前置路径也是同样的处理）。
+    #[cfg(feature = "host-fronting")]
     let ech_client = super::ech::ech_client_for(&runtime, &url).await;
+    #[cfg(not(feature = "host-fronting"))]
+    let ech_client: Option<ClientWithMiddleware> = None;
 
     // 域名前置：命中前置表的请求会被改写成「连真实 IP + 不发 SNI + 带 Host 头」。
     // 必须在校验目标之前完成改写，否则会先对墙内解析不到的域名做一次 DNS 查询。
@@ -921,6 +925,7 @@ async fn http_request_inner_async(
             };
             // ECH 的 TLS 抖动（如 InvalidContentType）重建一次大概率就好，
             // 丢掉缓存让下一次请求重新拉 ECHConfig / 换 hint IP。
+            #[cfg(feature = "host-fronting")]
             super::ech::invalidate_ech_client(&runtime, &url);
             tracing::debug!("ech: request failed, retrying over the plain path: {error}");
             http_client()?

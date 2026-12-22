@@ -35,7 +35,7 @@ class _KeywordWidgetState extends State<KeywordWidget>
       padding: EdgeInsets.all(isWatch(context) ? 6.0 : 10.0),
       child: Wrap(
         spacing: isWatch(context) ? 6 : 10,
-        runSpacing: isDesktop ? 5.0 : (isWatch(context) ? 2.0 : 0.0),
+        runSpacing: isDesktop ? 5.0 : (isWatch(context) ? 6.0 : 0.0),
         children: List.generate(widget.keywords.length, (index) {
           return GestureDetector(
             onTap: () {
@@ -62,7 +62,7 @@ class _KeywordWidgetState extends State<KeywordWidget>
               label: Text(
                 widget.keywords[index].let(t2s),
                 style: TextStyle(
-                  fontSize: isWatch(context) ? 11 : 12,
+                  fontSize: isWatch(context) ? 12 : 12,
                   color: context.theme.colorScheme.primary,
                 ),
               ),

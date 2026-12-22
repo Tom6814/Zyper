@@ -5,6 +5,7 @@ import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/page/bookshelf/models/events.dart';
 import 'package:zephyr/page/home/category.dart';
+import 'package:zephyr/page/home/widgets/watch_home_header.dart';
 import 'package:zephyr/page/jm/jm_promote/view/jm_promote.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
 import 'package:zephyr/type/enum.dart';
@@ -30,61 +31,78 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final globalSettingState = context.watch<GlobalSettingCubit>().state;
-
     final watchMode = isWatch(context);
 
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: watchMode ? 44 : null,
-        title: Text(
-          globalSettingState.comicChoice == 1 ? "哔咔漫画" : "禁漫首页",
-          style: TextStyle(fontSize: watchMode ? 15 : null),
-        ),
-        actions: [
-          IconButton(
-            icon: Icon(Icons.search, size: watchMode ? 21 : null),
-            visualDensity: watchMode ? VisualDensity.compact : null,
-            onPressed: () => search(),
-          ),
-          PopupMenuButton<String>(
-            icon: Icon(Icons.more_vert, size: watchMode ? 21 : null),
-            onSelected: (value) {
-              if (value == 'switch_source') {
-                _switchComic();
-              } else if (value == 'downloads') {
-                context.pushRoute(DownloadTaskRoute());
-              }
-            },
-            itemBuilder: (context) => [
-              if (!globalSettingState.disableBika)
-                const PopupMenuItem<String>(
-                  value: 'switch_source',
-                  child: Row(
-                    children: [
-                      Icon(Icons.compare_arrows),
-                      SizedBox(width: 8),
-                      Text("切换图源"),
-                    ],
-                  ),
-                ),
-              const PopupMenuItem<String>(
-                value: 'downloads',
-                child: Row(
-                  children: [
-                    Icon(Icons.download),
-                    SizedBox(width: 8),
-                    Text("下载任务"),
+      appBar: watchMode
+          ? null
+          : AppBar(
+              title: Text(
+                globalSettingState.comicChoice == 1 ? "哔咔漫画" : "禁漫首页",
+              ),
+              actions: [
+                IconButton(icon: const Icon(Icons.search), onPressed: search),
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (value) {
+                    if (value == 'switch_source') {
+                      _switchComic();
+                    } else if (value == 'downloads') {
+                      context.pushRoute(DownloadTaskRoute());
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    if (!globalSettingState.disableBika)
+                      const PopupMenuItem<String>(
+                        value: 'switch_source',
+                        child: Row(
+                          children: [
+                            Icon(Icons.compare_arrows),
+                            SizedBox(width: 8),
+                            Text("切换图源"),
+                          ],
+                        ),
+                      ),
+                    const PopupMenuItem<String>(
+                      value: 'downloads',
+                      child: Row(
+                        children: [
+                          Icon(Icons.download),
+                          SizedBox(width: 8),
+                          Text("下载任务"),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-              ),
-            ],
-          ),
-        ],
-      ),
+              ],
+            ),
       resizeToAvoidBottomInset: false,
-      body: RefreshIndicator(
-        onRefresh: () async => eventBus.fire(RefreshCategories()),
-        child: _buildBody(),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            if (watchMode)
+              WatchHomeHeader(
+                sourceTitle: globalSettingState.comicChoice == 1
+                    ? '哔咔漫画'
+                    : '禁漫天堂',
+                sourceColor: globalSettingState.comicChoice == 1
+                    ? Colors.pink
+                    : Colors.orange,
+                canSwitchSource: !globalSettingState.disableBika,
+                onSearch: search,
+                onSwitchSource: _switchComic,
+                onDownloads: () => context.pushRoute(DownloadTaskRoute()),
+              ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: () async => eventBus.fire(RefreshCategories()),
+                child: _buildBody(),
+              ),
+            ),
+          ],
+        ),
       ),
       floatingActionButton: globalSettingState.disableBika || watchMode
           ? null
@@ -130,6 +148,19 @@ class _HomePageState extends State<HomePage> {
 
   void search() {
     final globalSettingState = context.read<GlobalSettingCubit>().state;
+
+    if (isWatch(context)) {
+      final from =
+          globalSettingState.disableBika || globalSettingState.comicChoice != 1
+          ? From.jm
+          : From.bika;
+      context.pushRoute(
+        SearchRoute(
+          searchState: SearchStates.initial(context).copyWith(from: from),
+        ),
+      );
+      return;
+    }
 
     if (globalSettingState.disableBika) {
       context.pushRoute(

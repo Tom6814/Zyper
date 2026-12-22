@@ -29,10 +29,10 @@ class JmConfig {
   static int baseUrlIndex = 0;
 
   static const baseUrls = [
-    'https://www.cdnsha.org',
-    'https://www.cdnbea.cc',
-    'https://www.cdnbea.net',
-    'https://www.cdn-mspjmapiproxy.xyz',
+    'https://www.cdnutc.cc',
+    'https://www.cdngwc.net',
+    'https://www.cdngwc.club',
+    'https://www.cdnutc.me',
   ];
 
   static void setBaseUrlIndex(int index) {
@@ -41,13 +41,7 @@ class JmConfig {
 
   static int imagesUrlIndex = 0;
 
-  static const imagesUrls = [
-    'https://cdn-msp12.jmdanjonproxy.xyz',
-    'https://cdn-msp.jmapiproxy1.cc',
-    'https://cdn-msp2.jmdanjonproxy.vip',
-    'https://cdn-msp.jmdanjonproxy.vip',
-    'https://cdn-msp.jmapiproxy1.cc',
-  ];
+  static const imagesUrls = ['https://cdn-msp3.jmdanjonproxy.vip'];
 
   static void setImagesUrlIndex(int index) {
     imagesUrlIndex = index;

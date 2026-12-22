@@ -329,6 +329,7 @@ fn doh_client(config: &HttpClientConfig) -> Option<Client> {
     }
 
     // DoH 自己永远校验证书：它的价值就是完整性，不能跟着 disable_tls_verify 关掉。
+    super::ensure_rustls_crypto_provider();
     let mut builder = Client::builder()
         .timeout(DOH_QUERY_TIMEOUT)
         .pool_max_idle_per_host(4)

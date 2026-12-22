@@ -4,13 +4,19 @@ version = "0.1.0"
 edition = "2024"
 
 [features]
-default = ["host-fs"]
+# Zyper 手表版默认只保留内置 Bika/JM 插件实际使用的 fetch/crypto/runtime 能力。
+# 完整浏览器式 API 可按需打开，避免把 ICU/HTML/XML 等重依赖塞进手表 APK。
+default = ["host-fronting"]
 host-fs = []
-# 域名前置（IP 直连 / SNI 绕过）。默认关闭。
-# web_runtime.rs 里注册 __http_set/get/clear_front_hosts 三个全局函数的
-# `#[cfg(feature = "host-fronting")]` 就落在这个 crate，所以 feature 必须
-# 声明在这里；windcore 通过 `host-fronting = ["rquickjs_playground/host-fronting"]` 转发。
+web-intl = ["dep:icu", "dep:jiff", "dep:jiff-icu", "dep:writeable"]
+plugin-html = ["dep:scraper", "dep:ego-tree"]
+plugin-xml = ["dep:roxmltree", "dep:ouroboros"]
+plugin-regex = ["dep:regex"]
+source-maps = ["dep:srcmap-sourcemap"]
+# 域名前置（IP 直连 / SNI 绕过）默认编译进手表端；插件不下发表时热路径无改写。
+# ECH 依赖 aws-lc，体积代价高，单独用 host-ech 打开。
 host-fronting = []
+host-ech = ["host-fronting", "rustls/aws-lc-rs"]
 
 [dependencies]
 rquickjs = { version = "0.12.0", features = ["bindgen", "futures", "parallel", "loader", "macro"] }
@@ -18,7 +24,6 @@ fluent-bundle = "0.15"
 unic-langid = { version = "0.9", features = ["macros"] }
 serde_json = "1.0.150"
 serde = { version = "1.0.228", features = ["derive"] }
-axum = "0.8.9"
 tokio = { version = "1.52.3", features = [
     "rt-multi-thread",
     "rt",
@@ -32,12 +37,10 @@ reqwest = { version = "0.13.4", default-features = false, features = [
     "stream",
     "charset",
     "gzip",
-    "brotli",
     "deflate",
-    "zstd",
     "cookies",
     "multipart",
-    "rustls",
+    "rustls-no-provider",
     "system-proxy",
     "socks",
 ] }
@@ -59,7 +62,7 @@ tracing = "0.1.44"
 base64 = "0.22.1"
 # 字节码缓存用 xxh3 做源码指纹（与 windcore 已有的编码工具同源，稳定且快）。
 xxhash-rust = { version = "0.8.15", features = ["xxh3"] }
-rustls = "0.23"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 webpki-roots = "1.0"
 filetime = "0.2.29"
 getrandom = "0.4.3"
@@ -74,17 +77,17 @@ aes = "0.8.4"
 cbc = "0.1.2"
 aes-gcm = "0.10.3"
 flate2 = "1.1.9"
-srcmap-sourcemap = "0.3.9"
-scraper = "0.27.0"
-ego-tree = "0.11.0"
-roxmltree = "0.21.3"
-ouroboros = "0.18.5"
-regex = "1.12.4"
+srcmap-sourcemap = { version = "0.3.9", optional = true }
+scraper = { version = "0.27.0", optional = true }
+ego-tree = { version = "0.11.0", optional = true }
+roxmltree = { version = "0.21.3", optional = true }
+ouroboros = { version = "0.18.5", optional = true }
+regex = { version = "1.12.4", optional = true }
 subtle = "2.6"
-jiff = "0.2.32"
-jiff-icu = "0.2.2"
-icu = "2.2.0"
-writeable = "0.6"
+jiff = { version = "0.2.32", optional = true }
+jiff-icu = { version = "0.2.2", optional = true }
+icu = { version = "2.2.0", optional = true }
+writeable = { version = "0.6", optional = true }
 
 # 读取 Windows 系统代理（Clash 的「系统代理」开关写在这里），用于缓存失效：
 # reqwest 只在建 client 时读一次系统代理，用户切换开关后必须重建 client。
@@ -98,6 +101,7 @@ system-configuration = "0.7"
 [dev-dependencies]
 tiny_http = "0.12.0"
 regex = "1.12.4"
+axum = "0.8.9"
 
 [patch.crates-io]
 rquickjs-sys = { git = "https://github.com/deretame/breeze-rquickjs-sys", rev = "e26cb76ba763f398cd3187c8bd1b508b23af3816" }

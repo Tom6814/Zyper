@@ -1335,6 +1335,7 @@ impl AsyncHostRuntime {
     /// `new Function("module", "exports", "require", source)` 的语义执行并注册
     /// `module.exports`；`sourceURL` 与行号对应关系保持不变。
     pub async fn bundle_load(&self, name: &str, source: &str) -> Result<(), String> {
+        #[cfg(feature = "source-maps")]
         let _ = crate::source_map::extract_and_register(name, source);
         let raw = self
             .submit_command(|id| AsyncCommand::Run {
@@ -1363,10 +1364,11 @@ impl AsyncHostRuntime {
     pub async fn bundle_load_bytecode(
         &self,
         name: &str,
-        source: &str,
+        _source: &str,
         bytecode: &[u8],
     ) -> Result<(), String> {
-        let _ = crate::source_map::extract_and_register(name, source);
+        #[cfg(feature = "source-maps")]
+        let _ = crate::source_map::extract_and_register(name, _source);
         let raw = self
             .submit_command(|id| AsyncCommand::Run {
                 id,
@@ -1490,6 +1492,7 @@ impl AsyncHostRuntime {
         let data = parse_ok_json_payload(&raw)?;
         let removed = data.as_bool().unwrap_or(false);
         if removed {
+            #[cfg(feature = "source-maps")]
             crate::source_map::unregister(name);
             self.remember_bundle_unloaded(name);
         }

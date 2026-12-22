@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as file_path;
 import 'package:zephyr/main.dart';
+import 'package:zephyr/network/http/bika/http_request.dart';
 import 'package:zephyr/network/http/jm/http_request.dart';
 import 'package:zephyr/src/rust/api/qjs.dart';
 import 'package:zephyr/type/enum.dart';
@@ -133,7 +134,10 @@ Future<String> getCachePicture({
         );
 
   // 下载图片
-  Uint8List imageData = await downloadImageWithRetry(finalUrl);
+  Uint8List imageData = await downloadImageWithRetry(
+    finalUrl,
+    qjsName: from == From.bika ? 'bikaComic' : 'jmComic',
+  );
 
   if (from == From.jm && pictureType == PictureType.comic) {
     await decodeAndSaveImage(
@@ -421,7 +425,9 @@ Future<Uint8List> downloadImageWithRetry(
   while (true) {
     try {
       if (kDebugMode) {
-        final js = await directDio.get(await jmJsUrl);
+        final js = await directDio.get(
+          qjsName == 'bikaComic' ? await bikaJsUrl : await jmJsUrl,
+        );
         return await qjsFetchImageBytesOnce(
           runtimeName: qjsName,
           bundleJs: js.data,

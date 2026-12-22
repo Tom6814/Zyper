@@ -4,10 +4,12 @@ pub mod fetch;
 pub mod fetch_timeout;
 pub mod fs;
 pub mod native;
+#[cfg(feature = "plugin-regex")]
 pub mod regex;
 pub mod runtime;
 pub mod support;
 pub mod task_runtime;
+#[cfg(feature = "plugin-xml")]
 pub mod xml;
 
 use serde_json::{Map, Value, json};

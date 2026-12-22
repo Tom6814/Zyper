@@ -12,19 +12,31 @@ String t2s(String text) {
   return traditionalToSimplified(text: text);
 }
 
+dynamic _decodePluginConfigValue(String input) {
+  final trimmed = input.trim();
+  if (trimmed.isEmpty) return input;
+  try {
+    return jsonDecode(trimmed);
+  } catch (_) {
+    return input;
+  }
+}
+
 String onSavePluginConfig(String name, String key, String value) {
   final box = objectbox.pluginConfigBox;
 
-  // 使用同步事务确保原子性
+  // 新版插件按 v3 语义传 JSON 字符串；这里解析后按类型保存，
+  // 避免 token 等字符串被二次 JSON 编码。
   return objectbox.store.runInTransaction(TxMode.write, () {
     var entity = box.query(PluginConfig_.name.equals(name)).build().findFirst();
+    final decodedValue = _decodePluginConfigValue(value);
 
     if (entity == null) {
-      var data = <String, dynamic>{key: value};
+      var data = <String, dynamic>{if (key.isNotEmpty) key: decodedValue};
       entity = PluginConfig(name: name, data: data);
-    } else {
-      var data = entity.data ?? <String, dynamic>{};
-      data[key] = value;
+    } else if (key.isNotEmpty) {
+      var data = Map<String, dynamic>.from(entity.data ?? <String, dynamic>{});
+      data[key] = decodedValue;
       entity.data = data;
     }
 
@@ -43,9 +55,13 @@ String onLoadPluginConfig(String name, String key, String fallback) {
         .findFirst();
 
     final data = entity?.data ?? <String, dynamic>{};
-    final value = data[key] ?? fallback;
+    final dynamic value = key.isEmpty
+        ? data
+        : data.containsKey(key)
+        ? data[key]
+        : _decodePluginConfigValue(fallback);
 
-    return '{"ok":true,"value":${jsonEncode(value)}}';
+    return jsonEncode({'ok': true, 'value': value});
   });
 }
 
