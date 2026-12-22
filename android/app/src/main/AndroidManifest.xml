@@ -21,6 +21,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- 振动权限 -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 手表不要求开机自启；移除下载库合并进来的 BOOT_COMPLETED 权限 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"
+        tools:node="remove" />
 
     <supports-screens
         android:smallScreens="true"
@@ -68,11 +71,14 @@
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
-        <!-- 前台服务声明，flutter_foreground_task 库要求的声明 -->
+        <!-- 前台服务声明，flutter_foreground_task 库要求的声明；Zyper 只用于下载数据同步 -->
         <service
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
-            android:foregroundServiceType="dataSync|remoteMessaging"
+            android:foregroundServiceType="dataSync"
             android:exported="false" />
+        <receiver
+            android:name="com.pravera.flutter_foreground_task.service.RebootReceiver"
+            tools:node="remove" />
 
         <!-- flutter_local_notifications -->
         <service
