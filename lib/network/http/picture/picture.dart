@@ -66,10 +66,7 @@ Future<String> getCachePicture({
   String downloadPath = await getDownloadPath();
 
   final settings = objectbox.userSettingBox.get(1)!.bikaSetting;
-  final onlineImageQuality =
-      isWatchWithOutContext() && settings.imageQuality == 'original'
-      ? 'medium'
-      : settings.imageQuality;
+  final onlineImageQuality = settings.imageQuality;
 
   // 构建文件路径
   String cacheFilePath = buildFilePath(

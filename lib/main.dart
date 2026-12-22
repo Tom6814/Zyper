@@ -183,6 +183,7 @@ Future<void> main() async {
 
 Future<void> _applyWatchReaderDefaults(
   GlobalSettingCubit globalSettingCubit,
+  BikaSettingCubit bikaSettingCubit,
 ) async {
   const appliedKey = 'watch_reader_defaults_applied';
   final preferences = await SharedPreferences.getInstance();
@@ -202,6 +203,10 @@ Future<void> _applyWatchReaderDefaults(
       ),
     );
   });
+  if (bikaSettingCubit.state.imageQuality == 'original') {
+    // 408×502 手表默认不需要原图流量；用户仍可在哔咔设置里改回原图。
+    bikaSettingCubit.updateImageQuality('medium');
+  }
   await preferences.setBool(appliedKey, true);
 }
 
@@ -275,7 +280,7 @@ _initServices() async {
   await bikaSettingCubit.initBox();
 
   if (watchMode) {
-    await _applyWatchReaderDefaults(globalSettingCubit);
+    await _applyWatchReaderDefaults(globalSettingCubit, bikaSettingCubit);
   }
   // await initCfIpList('https://ip.164746.xyz/ipTop.html');
 
