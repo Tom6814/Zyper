@@ -51,7 +51,7 @@ class _AboutPageState extends State<AboutPage> {
   Future<void> _fetchContributors() async {
     try {
       final response = await _dio.get(
-        'https://api.github.com/repos/deretame/Breeze/contributors',
+        'https://api.github.com/repos/Tom6814/Zyper/contributors',
         queryParameters: {'per_page': 20},
       );
 
@@ -121,8 +121,8 @@ class _AboutPageState extends State<AboutPage> {
                         icon: "🚀",
                         title: "项目地址",
                         desc: "喜欢这个项目吗？点个star支持一下吧！",
-                        linkText: "前往 GitHub 仓库 (deretame/Breeze) ⭐",
-                        url: "https://github.com/deretame/Breeze",
+                        linkText: "前往 GitHub 仓库 (Tom6814/Zyper) ⭐",
+                        url: "https://github.com/Tom6814/Zyper",
                         delay: 200,
                       ),
 
@@ -131,9 +131,9 @@ class _AboutPageState extends State<AboutPage> {
 
                       _buildSection(
                         icon: "💬",
-                        title: "联系方式",
-                        desc: "有任何想法或问题，欢迎来找我聊聊~",
-                        linkText: "Telegram: @breeze_zh_cn",
+                        title: "上游社区",
+                        desc: "Zyper 源于 Breeze；以下是原项目社区入口。",
+                        linkText: "原 Breeze Telegram 社区",
                         url: "https://t.me/breeze_zh_cn",
                         delay: 400,
                       ),
@@ -142,7 +142,7 @@ class _AboutPageState extends State<AboutPage> {
                         title: "反馈与建议",
                         desc: "发现BUG或者有新的点子？",
                         linkText: "在 GitHub Issues 中提出",
-                        url: "https://github.com/deretame/Breeze/issues",
+                        url: "https://github.com/Tom6814/Zyper/issues",
                         delay: 600,
                       ),
 

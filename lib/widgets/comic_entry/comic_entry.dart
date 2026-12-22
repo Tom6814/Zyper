@@ -277,7 +277,7 @@ class _ComicEntryWidgetState extends State<ComicEntryWidget> {
 
   Future<void> deleteDirectory(String id) async {
     String path = p.join(
-      '/data/data/com.zephyr.breeze/files/downloads/bika/original',
+      '/data/data/com.zyper.app/files/downloads/bika/original',
       id,
     );
     final directory = Directory(path);

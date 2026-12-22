@@ -4,7 +4,7 @@
 // 用于在不同页面之间传递数据
 import 'package:flutter/cupertino.dart';
 
-final String appName = 'Breeze';
+final String appName = 'Zyper';
 
 late GlobalBIkaProfile globalBikaProfile;
 

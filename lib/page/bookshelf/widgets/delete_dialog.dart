@@ -39,7 +39,7 @@ Widget deletingDialog(BuildContext context, Function refresh, DeleteType type) {
                     if (type == DeleteType.download) {
                       objectbox.bikaDownloadBox.removeAll();
                       deleteDirectory(
-                        '/data/data/com.zephyr.breeze/files/downloads',
+                        '/data/data/com.zyper.app/files/downloads',
                       );
                     } else {
                       final comicChoice = context

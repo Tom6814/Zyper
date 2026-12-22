@@ -8,7 +8,7 @@ Future<void> initSystemTray() async {
 
   try {
     await trayManager.setIcon('asset/image/app_icon.ico');
-    await trayManager.setToolTip('Zephyr');
+    await trayManager.setToolTip('Zyper');
 
     Menu menu = Menu(
       items: [

@@ -104,7 +104,7 @@ class _ImageDisplayState extends State<ImageDisplay> {
   int _decodeWidth(BuildContext context) {
     final logicalWidth = MediaQuery.sizeOf(context).width;
     final physicalWidth = logicalWidth * MediaQuery.devicePixelRatioOf(context);
-    final oversampling = isWatch(context) ? 1.75 : 2.0;
+    final oversampling = isWatch(context) ? 1.5 : 2.0;
     return (physicalWidth * oversampling).round().clamp(1, 4096).toInt();
   }
 

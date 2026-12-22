@@ -1,4 +1,4 @@
-package com.zephyr.breeze
+package com.zyper.app
 
 import android.app.ActivityManager
 import android.content.Context

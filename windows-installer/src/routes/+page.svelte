@@ -66,7 +66,7 @@
         await delay(500);
         await invoke("create_shortcut", {
           targetPath: exePath,
-          shortcutName: "Breeze",
+          shortcutName: "Zyper",
         });
       }
 
@@ -119,8 +119,8 @@
           />
         </svg>
       </div>
-      <h1>安装 Breeze</h1>
-      <p class="subtitle">欢迎使用 Breeze 安装向导</p>
+      <h1>安装 Zyper</h1>
+      <p class="subtitle">欢迎使用 Zyper 安装向导</p>
     </div>
 
     <div class="installer-form">

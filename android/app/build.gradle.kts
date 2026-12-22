@@ -14,7 +14,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.zephyr.breeze"
+    namespace = "com.zyper.app"
     compileSdk = 36
     ndkVersion = "29.0.14206865"
 
@@ -35,6 +35,7 @@ android {
     }
 
     defaultConfig {
+        applicationId = "com.zyper.app"
         minSdk = flutter.minSdkVersion
         targetSdk = 36
         versionCode = flutter.versionCode

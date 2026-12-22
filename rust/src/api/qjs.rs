@@ -27,7 +27,7 @@ const BIKA_JS_BUNDLE: &str = include_str!("../../assets/bikaComic.bundle.cjs");
 const JM_JS_BUNDLE: &str = include_str!("../../assets/JmComic.bundle.cjs");
 const DEFAULT_RUNTIME_NAME: &str = "default";
 const QJS_RUNTIME_CANCELLED_ERROR_CODE: &str = "__QJS_RUNTIME_CANCELLED__";
-const QJS_PERSISTENT_BYTECODE_VERSION: &str = "breeze-watch-v1";
+const QJS_PERSISTENT_BYTECODE_VERSION: &str = "zyper-watch-v1";
 
 fn qjs_runtime_map() -> &'static RwLock<QjsRuntimeMap> {
     QJS_RUNTIMES.get_or_init(|| RwLock::new(HashMap::new()))
@@ -44,12 +44,12 @@ fn qjs_bytecode_cache() -> &'static RwLock<HashMap<u64, Vec<u8>>> {
 fn qjs_bytecode_cache_dir() -> PathBuf {
     #[cfg(target_os = "android")]
     {
-        return PathBuf::from("/data/data/com.zephyr.breeze/files/qjs_bytecode");
+        return PathBuf::from("/data/data/com.zyper.app/files/qjs_bytecode");
     }
 
     #[cfg(not(target_os = "android"))]
     {
-        std::env::temp_dir().join("breeze_qjs_bytecode")
+        std::env::temp_dir().join("zyper_qjs_bytecode")
     }
 }
 

@@ -12,7 +12,7 @@ import 'package:zephyr/util/update/github_update_accelerator.dart';
 import 'package:zephyr/util/update/json/github_release_json.dart';
 
 final dio = Dio();
-const _releasesApiUrl = 'https://api.github.com/repos/deretame/Breeze/releases';
+const _releasesApiUrl = 'https://api.github.com/repos/Tom6814/Zyper/releases';
 
 @RoutePage()
 class ChangelogPage extends StatefulWidget {

@@ -48,8 +48,8 @@ Future<void> initializeNotifications() async {
   );
 
   final initializationSettingsWindows = WindowsInitializationSettings(
-    appName: 'Zephyr',
-    appUserModelId: 'com.zephyr.breeze',
+    appName: 'Zyper',
+    appUserModelId: 'com.zyper.app',
     guid: 'c4fce75a-b087-44bf-ac62-cc52b8e56990',
     iconPath: windowsIconPath,
   );

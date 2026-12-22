@@ -10,7 +10,7 @@ import 'package:zephyr/util/get_path.dart';
 Future<void> manageCacheSize(BuildContext context) async {
   final String cachePath = await getCachePath();
   final int maxSize = isWatchWithOutContext()
-      ? 150 * 1024 * 1024
+      ? 96 * 1024 * 1024
       : 1 * 1024 * 1024 * 1024;
   int totalSize = 0;
 
@@ -50,7 +50,7 @@ Future<void> manageCacheSize(BuildContext context) async {
 }
 
 int cacheSizeLimitBytes() {
-  return isWatchWithOutContext() ? 150 * 1024 * 1024 : 1024 * 1024 * 1024;
+  return isWatchWithOutContext() ? 96 * 1024 * 1024 : 1024 * 1024 * 1024;
 }
 
 /// 按写入时间从旧到新修剪图片缓存，避免手表上采用“超限后整包清空”的策略。

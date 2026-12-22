@@ -387,7 +387,7 @@ class ComicSimplifyEntry extends StatelessWidget {
 
   Future<void> _deleteDownloadDirectory(String id) async {
     final path = p.join(
-      '/data/data/com.zephyr.breeze/files/downloads/bika/original',
+      '/data/data/com.zyper.app/files/downloads/bika/original',
       id,
     );
     final directory = Directory(path);

@@ -24,7 +24,7 @@ Future<void> downloadPlugin() async {
     final baseUrl = updateAccelerate ? 'https://gh-proxy.org/' : '';
 
     final configUrl =
-        '${baseUrl}https://github.com/deretame/Breeze/blob/main/plugin/config.json';
+        '${baseUrl}https://github.com/Tom6814/Zyper/blob/main/plugin/config.json';
     final configResponse = await dio.get(configUrl);
 
     final List data = jsonDecode(configResponse.data);

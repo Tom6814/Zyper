@@ -9,9 +9,9 @@ use xz2::read::XzDecoder;
 const RELEASE_ARCHIVE: &[u8] = include_bytes!("../resources/Release.tar.xz");
 const ROOT_PUBSPEC: &str = include_str!("../../../pubspec.yaml");
 
-const LOG_FILE_NAME: &str = "breeze-install-log.json";
-const UNINSTALL_REG_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Breeze";
-const START_MENU_SHORTCUT_NAME: &str = "Breeze.lnk";
+const LOG_FILE_NAME: &str = "zyper-install-log.json";
+const UNINSTALL_REG_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Zyper";
+const START_MENU_SHORTCUT_NAME: &str = "Zyper.lnk";
 
 fn get_display_version() -> String {
     let fallback = format!("v{}", env!("CARGO_PKG_VERSION"));
@@ -35,7 +35,7 @@ struct InstallLog {
     install_path: String,
 }
 
-/// Returns the path to breeze-install-log.json in the local data dir.
+/// Returns the path to zyper-install-log.json in the local data dir.
 fn get_log_file_path() -> Option<PathBuf> {
     dirs::data_local_dir().map(|p| p.join(LOG_FILE_NAME))
 }
@@ -109,11 +109,11 @@ fn create_uninstall_script(install_root: &Path) -> Result<PathBuf, String> {
         "powershell -NoProfile -Command \"$pipe='\\\\.\\pipe\\zephyr_shutdown_signal'; try { $fs=[System.IO.File]::Open($pipe,[System.IO.FileMode]::Open,[System.IO.FileAccess]::ReadWrite); $bytes=[System.Text.Encoding]::UTF8.GetBytes('shutdown'); $fs.Write($bytes,0,$bytes.Length); $fs.Flush(); $fs.Close() } catch {}\" >nul 2>&1\r\n",
         "timeout /t 2 /nobreak >nul\r\n",
         "taskkill /IM zephyr.exe /F >nul 2>&1\r\n",
-        "del /f /q \"%USERPROFILE%\\Desktop\\Breeze.lnk\" >nul 2>&1\r\n",
-        "del /f /q \"%PUBLIC%\\Desktop\\Breeze.lnk\" >nul 2>&1\r\n",
-        "del /f /q \"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Breeze.lnk\" >nul 2>&1\r\n",
-        "del /f /q \"%ProgramData%\\Microsoft\\Windows\\Start Menu\\Programs\\Breeze.lnk\" >nul 2>&1\r\n",
-        "reg delete \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Breeze\" /f >nul 2>&1\r\n",
+        "del /f /q \"%USERPROFILE%\\Desktop\\Zyper.lnk\" >nul 2>&1\r\n",
+        "del /f /q \"%PUBLIC%\\Desktop\\Zyper.lnk\" >nul 2>&1\r\n",
+        "del /f /q \"%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Zyper.lnk\" >nul 2>&1\r\n",
+        "del /f /q \"%ProgramData%\\Microsoft\\Windows\\Start Menu\\Programs\\Zyper.lnk\" >nul 2>&1\r\n",
+        "reg delete \"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Zyper\" /f >nul 2>&1\r\n",
         &format!("set \"TARGET_DIR={}\"\r\n", install_root_text),
         "start \"\" powershell -NoProfile -WindowStyle Hidden -Command \"$target=$env:TARGET_DIR; Start-Sleep -Seconds 2; for($i=0;$i -lt 30;$i++){ try { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 500 } }\"\r\n",
         "exit /b 0\r\n",
@@ -140,11 +140,11 @@ fn register_uninstall_entry_internal(
         .create_subkey(UNINSTALL_REG_KEY)
         .map_err(|e| format!("创建卸载注册表项失败: {}", e))?;
 
-    key.set_value("DisplayName", &"Breeze")
+    key.set_value("DisplayName", &"Zyper")
         .map_err(|e| format!("写入注册表 DisplayName 失败: {}", e))?;
     key.set_value("DisplayVersion", &get_display_version())
         .map_err(|e| format!("写入注册表 DisplayVersion 失败: {}", e))?;
-    key.set_value("Publisher", &"Breeze")
+    key.set_value("Publisher", &"Zyper")
         .map_err(|e| format!("写入注册表 Publisher 失败: {}", e))?;
     key.set_value(
         "InstallLocation",
@@ -194,28 +194,28 @@ fn register_uninstall_entry_internal(
 
 #[tauri::command]
 fn perform_install(install_path: String) -> Result<String, String> {
-    // 2. Create zephyr directory if it doesn't exist
-    let zephyr_dir = PathBuf::from(&install_path).join("breeze");
-    if !zephyr_dir.exists() {
-        fs::create_dir_all(&zephyr_dir).map_err(|e| format!("无法创建安装目录: {}", e))?;
+    // 2. Create zyper directory if it doesn't exist
+    let zyper_dir = PathBuf::from(&install_path).join("zyper");
+    if !zyper_dir.exists() {
+        fs::create_dir_all(&zyper_dir).map_err(|e| format!("无法创建安装目录: {}", e))?;
     }
 
-    // 3. If Release folder already exists inside zephyr, remove it
-    let release_dir = zephyr_dir.join("Release");
+    // 3. If Release folder already exists inside zyper, remove it
+    let release_dir = zyper_dir.join("Release");
     if release_dir.exists() {
         fs::remove_dir_all(&release_dir).map_err(|e| format!("无法清理旧版本: {}", e))?;
     }
 
-    // 4. Extract embedded Release.tar.xz into zephyr directory (streaming)
+    // 4. Extract embedded Release.tar.xz into zyper directory (streaming)
     let cursor = Cursor::new(RELEASE_ARCHIVE);
     let xz_decoder = XzDecoder::new(cursor);
     let mut archive = tar::Archive::new(xz_decoder);
     archive
-        .unpack(&zephyr_dir)
+        .unpack(&zyper_dir)
         .map_err(|e| format!("解压安装文件失败: {}", e))?;
 
     // 5. Verify the expected executable exists
-    let exe_path = zephyr_dir.join("Release").join("zephyr.exe");
+    let exe_path = zyper_dir.join("Release").join("zephyr.exe");
     if !exe_path.exists() {
         return Err(format!(
             "安装完成但未找到主程序: {}",
@@ -223,7 +223,7 @@ fn perform_install(install_path: String) -> Result<String, String> {
         ));
     }
 
-    register_uninstall_entry_internal(&exe_path, &zephyr_dir)?;
+    register_uninstall_entry_internal(&exe_path, &zyper_dir)?;
     create_start_menu_shortcut_internal(&exe_path)?;
 
     Ok(exe_path.to_string_lossy().to_string())

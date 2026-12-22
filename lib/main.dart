@@ -247,9 +247,9 @@ _initServices() async {
 
   final watchMode = isWatchWithOutContext();
   cache.maximumSizeBytes = watchMode
-      ? 32 * 1024 * 1024
+      ? 24 * 1024 * 1024
       : 200 * 1024 * 1024 * (isWin ? 3 : 1);
-  cache.maximumSize = watchMode ? 24 : 50 * (isWin ? 3 : 1);
+  cache.maximumSize = watchMode ? 16 : 50 * (isWin ? 3 : 1);
   await saveWatchMode(watchMode);
 
   // 如果是手机的话就固定为只能使用横屏模式

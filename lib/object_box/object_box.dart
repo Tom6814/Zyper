@@ -46,7 +46,7 @@ class ObjectBox {
   }
 
   static Future<ObjectBox> _doInit() async {
-    final dbPath = p.join(await getDbPath(), "breeze_db");
+    final dbPath = p.join(await getDbPath(), "zyper_db");
 
     // 尝试次数限制，防止死循环
     int retryCount = 0;

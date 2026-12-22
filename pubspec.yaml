@@ -1,7 +1,7 @@
 name: zephyr
-description: "使用Flutter开发的三方哔咔及禁漫应用。"
+description: "Zyper：面向 Android 手表优化的哔咔及禁漫阅读应用。"
 publish_to: none
-version: 2.13.7+2186
+version: 1.0.0+1
 
 environment:
   sdk: ^3.9.2

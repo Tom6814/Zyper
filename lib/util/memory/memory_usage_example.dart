@@ -98,7 +98,7 @@ class MyAppWithMemoryMonitoring extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MemoryMonitorWidget(
-      child: MaterialApp(title: 'Zephyr', home: const MemoryUsageExample()),
+      child: MaterialApp(title: 'Zyper', home: const MemoryUsageExample()),
     );
   }
 }

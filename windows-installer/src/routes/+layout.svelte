@@ -15,7 +15,7 @@
 
 <div class="app-layout">
   <div class="titlebar">
-    <div data-tauri-drag-region class="title">Breeze 安装程序</div>
+    <div data-tauri-drag-region class="title">Zyper 安装程序</div>
     <div data-tauri-drag-region class="spacer"></div>
     <div class="window-controls">
       <button

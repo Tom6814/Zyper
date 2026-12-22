@@ -38,7 +38,7 @@ Future<String> getAppVersion() async {
 Future<GithubReleaseJson> getCloudVersion({
   GithubUpdateAccelerationSession? accelerator,
 }) async {
-  const releasesApi = "https://api.github.com/repos/deretame/Breeze/releases";
+  const releasesApi = "https://api.github.com/repos/Tom6814/Zyper/releases";
 
   Object? lastError;
   for (var attempt = 0; attempt < 2; attempt++) {
@@ -165,7 +165,7 @@ Future<void> checkUpdate(BuildContext context) async {
   final cloudVersion = temp.tagName;
   final releaseInfo = temp.body;
   final String localVersion = await getAppVersion();
-  final url = 'https://github.com/deretame/Breeze/releases/tag/$cloudVersion';
+  final url = 'https://github.com/Tom6814/Zyper/releases/tag/$cloudVersion';
   DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
   String arch = '未知';
   try {

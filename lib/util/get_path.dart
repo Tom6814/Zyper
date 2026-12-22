@@ -122,7 +122,7 @@ Future<File> getLogPath() async {
 
   await _ensureDirExists(logDirPath);
 
-  final logFile = File(p.join(logDirPath, "breeze.log"));
+  final logFile = File(p.join(logDirPath, "zyper.log"));
   if (!await logFile.exists()) {
     await logFile.create();
   }
